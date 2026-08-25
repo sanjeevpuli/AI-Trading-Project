@@ -7,6 +7,13 @@ import { placeOrder, closePosition } from "@/lib/services/backendTradingEngine";
 import { checkMarginLiquidation } from "@/lib/services/riskManager";
 import { coordinateAgentConsensus } from "@/lib/services/agentCoordinator";
 import { calculatePortfolioStats } from "@/lib/services/portfolioService";
+import { fetchOHLCV } from "@/lib/services/ai/tools/marketData";
+import { get_technical_indicators, get_volume_metrics, get_price_action } from "@/lib/services/ai/tools/technicalTools";
+import { get_volatility_metrics } from "@/lib/services/ai/tools/regimeTools";
+import { fetch_sentiment_evidence } from "@/lib/services/ai/tools/sentimentTools";
+import { get_portfolio_metrics } from "@/lib/services/ai/tools/riskTools";
+import { runTradingGraph } from "@/lib/services/ai/graph/orchestrator";
+import { calculateExecutableQuantity } from "@/lib/services/riskManager";
 
 export async function POST(request: NextRequest) {
   const user = getSessionUser(request);
@@ -174,35 +181,138 @@ export async function POST(request: NextRequest) {
         mappedMetrics
       );
       
-      const decision = coordinateAgentConsensus(symbol, historyPrices, stats.maxDrawdown, stats.exposure);
+      // AI INFRASTRUCTURE (WORKFLOW 4B)
+      // 1. Deterministic Data Collection
+      const ohlcv = await fetchOHLCV(symbol, "1m", 100);
+      const technicalIndicators = get_technical_indicators(ohlcv);
+      const volumeMetrics = get_volume_metrics(ohlcv);
+      const priceActionMetrics = get_price_action(ohlcv);
+      const volatilityMetrics = get_volatility_metrics(ohlcv);
+      const sentimentEvidence = await fetch_sentiment_evidence(symbol);
+      const aiPortfolioState = get_portfolio_metrics(stats);
 
-      // Save the signal and agents' states to the DB so the frontend can read them!
-      // First, update agents
-      const agentIds = [
-        "market-analysis", "technical-analysis", "sentiment-analysis", 
-        "risk-management", "portfolio-allocation", "consensus-coordinator", "execution-agent"
-      ];
+      const initialState = {
+        symbol,
+        timeframe: "1m",
+        marketData: { price, volume: volumeMetrics.currentVolume, timestamp: Date.now() },
+        technicalIndicators,
+        volumeMetrics,
+        priceActionMetrics,
+        volatilityMetrics,
+        portfolioState: aiPortfolioState,
+        sentimentEvidence,
+      };
+
+      // 2. Execute LangGraph Agents
+      const finalState = await runTradingGraph(initialState, `tick_${symbol}_${Date.now()}`);
       
-      // Upsert signals for the frontend to consume
-      for (const [agentId, sig] of Object.entries(decision.agentSignals)) {
-        if (!agentIds.includes(agentId)) continue;
-        
+      // 3. Process Coordinator Decision
+      const decision = finalState.coordinatorDecision;
+
+      // Persist the AI signals for the frontend dashboard
+      if (decision) {
+        // Save Coordinator
         await prisma.agentSignal.create({
           data: {
-            agentId,
+            agentId: "consensus-coordinator",
             symbol,
-            type: (sig as any).type,
-            confidence: (sig as any).confidence,
-            reason: (sig as any).reason,
-            riskScore: (sig as any).riskScore || 50,
+            type: decision.action,
+            confidence: decision.confidence,
+            reason: decision.thesis,
+            riskScore: decision.action === "HOLD" ? 0 : 50,
           }
         });
-      }
 
-      // In a real app we'd also run `evaluateExecution` here to place the order, 
-      // but for this phase we just calculate the signal and persist it.
-      // (evaluateExecution logic is currently in the frontend and would need to be migrated to the backend fully, 
-      // but coordinateAgentConsensus covers the core AI part.)
+        // Save Technical Agent
+        if (finalState.technicalAnalysis) {
+          await prisma.agentSignal.create({
+            data: {
+              agentId: "technical-analysis",
+              symbol,
+              type: finalState.technicalAnalysis.bias,
+              confidence: finalState.technicalAnalysis.confidence,
+              reason: finalState.technicalAnalysis.reasoning,
+              riskScore: 50,
+            }
+          });
+        }
+
+        // Save Sentiment Agent
+        if (finalState.sentimentAnalysis) {
+          await prisma.agentSignal.create({
+            data: {
+              agentId: "sentiment-analysis",
+              symbol,
+              type: finalState.sentimentAnalysis.bias,
+              confidence: finalState.sentimentAnalysis.confidence,
+              reason: finalState.sentimentAnalysis.reasoning,
+              riskScore: 50,
+            }
+          });
+        }
+
+        // Save Market Regime Agent (Mapped to Market Analysis for UI compatibility)
+        if (finalState.regimeAnalysis) {
+          await prisma.agentSignal.create({
+            data: {
+              agentId: "market-analysis",
+              symbol,
+              type: "HOLD", // Regime doesn't have a buy/sell bias directly
+              confidence: finalState.regimeAnalysis.volatility_score,
+              reason: `Regime: ${finalState.regimeAnalysis.regime} - ${finalState.regimeAnalysis.reasoning}`,
+              riskScore: finalState.regimeAnalysis.volatility_score,
+            }
+          });
+        }
+
+        // Save Risk Agent
+        if (finalState.aiRiskAnalysis) {
+          await prisma.agentSignal.create({
+            data: {
+              agentId: "risk-management",
+              symbol,
+              type: finalState.aiRiskAnalysis.veto ? "SELL" : "HOLD",
+              confidence: 100,
+              reason: finalState.aiRiskAnalysis.qualitative_risk,
+              riskScore: 100 - finalState.aiRiskAnalysis.recommended_size_pct,
+            }
+          });
+        }
+
+      // 4. Evaluate Final Executable Quantity against Deterministic Risk Engine
+        if (decision.action === "BUY" || decision.action === "SELL") {
+          const { quantity, error } = calculateExecutableQuantity(
+            symbol,
+            decision.action,
+            price,
+            freshPortfolio?.cash || 100000,
+            mappedFreshPositions,
+            decision.recommendedRiskPct
+          );
+
+          if (quantity > 0 && !error) {
+            console.log(`[AI Trade Proposed] ${decision.action} ${quantity} ${symbol}. Risk validated.`);
+            
+            const userSettings = await prisma.userSettings.findUnique({ where: { userId: user.id } });
+            const isAutomated = userSettings?.tradingPreferences === "automated";
+
+            if (isAutomated) {
+              await placeOrder(user.id, {
+                symbol,
+                type: decision.action === "BUY" ? "LONG" : "SHORT",
+                orderType: "MARKET",
+                amount: quantity,
+                price: price
+              });
+              console.log(`[AI Trade Executed] Automated order placed successfully for user ${user.id}.`);
+            } else {
+              console.log(`[AI Trade Skipped] User trading preference is set to manual.`);
+            }
+          } else {
+            console.warn(`[AI Trade Rejected by Risk Engine] ${error}`);
+          }
+        }
+      }
 
       aiTriggered = true;
     }

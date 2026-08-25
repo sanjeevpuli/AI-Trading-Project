@@ -195,6 +195,7 @@ class _TradingScreenState extends ConsumerState<TradingScreen>
                     final isSelected = type == _orderType;
                     return Expanded(
                       child: GestureDetector(
+                        key: Key('ordermode_${type.toLowerCase()}_btn'),
                         onTap: () => setState(() => _orderType = type),
                         child: Container(
                           margin: EdgeInsets.only(right: type == 'MARKET' ? 8 : 0),
@@ -230,6 +231,7 @@ class _TradingScreenState extends ConsumerState<TradingScreen>
             children: [
               Expanded(
                 child: GestureDetector(
+                  key: const Key('trade_side_long_btn'),
                   onTap: () => setState(() => _side = 'LONG'),
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 16),
@@ -254,6 +256,7 @@ class _TradingScreenState extends ConsumerState<TradingScreen>
               const SizedBox(width: 12),
               Expanded(
                 child: GestureDetector(
+                  key: const Key('trade_side_short_btn'),
                   onTap: () => setState(() => _side = 'SHORT'),
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 16),
@@ -294,6 +297,7 @@ class _TradingScreenState extends ConsumerState<TradingScreen>
                   controller: _amountCtrl,
                   hint: '0.001',
                   suffix: selectedSymbol.replaceAll('USDT', ''),
+                  textFieldKey: const Key('trade_amount_input'),
                 ),
                 if (_orderType == 'LIMIT') ...[
                   const SizedBox(height: 12),
@@ -302,6 +306,7 @@ class _TradingScreenState extends ConsumerState<TradingScreen>
                     controller: _priceCtrl,
                     hint: currentPrice > 0 ? currentPrice.toStringAsFixed(2) : '0.00',
                     suffix: 'USDT',
+                    textFieldKey: const Key('trade_price_input'),
                   ),
                 ],
                 const SizedBox(height: 12),
@@ -310,6 +315,7 @@ class _TradingScreenState extends ConsumerState<TradingScreen>
                   controller: _slCtrl,
                   hint: 'e.g. ${(currentPrice * 0.97).toStringAsFixed(2)}',
                   suffix: 'USDT',
+                  textFieldKey: const Key('trade_sl_input'),
                 ),
                 const SizedBox(height: 12),
                 _InputRow(
@@ -317,6 +323,7 @@ class _TradingScreenState extends ConsumerState<TradingScreen>
                   controller: _tpCtrl,
                   hint: 'e.g. ${(currentPrice * 1.05).toStringAsFixed(2)}',
                   suffix: 'USDT',
+                  textFieldKey: const Key('trade_tp_input'),
                 ),
               ],
             ),
@@ -345,6 +352,7 @@ class _TradingScreenState extends ConsumerState<TradingScreen>
             width: double.infinity,
             height: 54,
             child: ElevatedButton(
+              key: const Key('trade_submit_btn'),
               onPressed: _loading ? null : () => _submitOrder(currentPrice),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _side == 'LONG' ? AppColors.profit : AppColors.loss,
@@ -406,8 +414,9 @@ class _InputRow extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
   final String suffix;
+  final Key? textFieldKey;
 
-  const _InputRow({required this.label, required this.controller, required this.hint, required this.suffix});
+  const _InputRow({required this.label, required this.controller, required this.hint, required this.suffix, this.textFieldKey});
 
   @override
   Widget build(BuildContext context) {
@@ -419,6 +428,7 @@ class _InputRow extends StatelessWidget {
         ),
         Expanded(
           child: TextField(
+            key: textFieldKey,
             controller: controller,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: const TextStyle(color: AppColors.textPrimary, fontSize: 14, fontFamily: 'monospace'),
@@ -482,6 +492,7 @@ class _OrderCard extends StatelessWidget {
             ),
           ),
           OutlinedButton(
+            key: Key('cancel_order_btn_${order.symbol}'),
             onPressed: onCancel,
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.loss,

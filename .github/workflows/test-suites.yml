@@ -1,0 +1,90 @@
+name: Complete Test Suites Execution
+
+on:
+  push:
+    branches: [ "main", "develop" ]
+  pull_request:
+    branches: [ "main", "develop" ]
+
+jobs:
+  selenium-tests:
+    name: Run Selenium Web Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Dependencies
+        run: npm ci
+      - name: Run Web Tests
+        run: node selenium-tests/tests/login-tests.js
+      - name: Upload Web Test Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selenium-test-report
+          path: selenium-tests/test-summary-report.xlsx
+
+  appium-tests:
+    name: Run Appium Mobile Tests
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Dependencies
+        run: npm ci
+      - name: Start Appium Server
+        run: npx appium &
+      - name: Run Mobile Tests
+        run: node appium-tests/tests/mobile-login-tests.js
+      - name: Upload Mobile Test Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: appium-test-report
+          path: appium-tests/appium-test-summary-report.xlsx
+
+  backend-integration:
+    name: Backend Integration Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Dependencies
+        run: npm ci
+      - name: Run Integration Tests
+        run: node test_integration.js
+      - name: Upload Integration Reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-test-report
+          path: "*.xlsx" # Grabs any generated excel reports in root
+
+  llm-workflow:
+    name: LLM Workflow Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Dependencies
+        run: npm ci
+      - name: Run LLM Workflow Tests
+        run: node test_workflow4b_e2e.js
+      - name: Upload LLM Test Reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: llm-test-report
+          path: "*.xlsx" # Grabs any generated excel reports in root

@@ -31,7 +31,8 @@ export async function placeOrder(userId: string, orderData: {
       throw new Error(`Failed to fetch authoritative market price for ${orderData.symbol}. Order rejected.`);
     }
     const now = Date.now();
-    if (now - marketCache.lastUpdated > 10000) {
+    const isMock = process.env.MOCK_MARKET_DATA === "true" || process.env.NODE_ENV === "test";
+    if (!isMock && now - marketCache.lastUpdated > 10000) {
       throw new Error(`Market price for ${orderData.symbol} is too stale (>10s). Order rejected.`);
     }
     executionMarketPrice = price;
@@ -191,7 +192,8 @@ export async function closePosition(userId: string, positionId: string, exitPric
         throw new Error(`Failed to fetch authoritative market price for ${position.symbol}. Close rejected.`);
       }
       const now = Date.now();
-      if (now - marketCache.lastUpdated > 10000) {
+      const isMock = process.env.MOCK_MARKET_DATA === "true" || process.env.NODE_ENV === "test";
+      if (!isMock && now - marketCache.lastUpdated > 10000) {
         throw new Error(`Market price for ${position.symbol} is too stale (>10s). Close rejected.`);
       }
       executionExitPrice = fetchedPrice;

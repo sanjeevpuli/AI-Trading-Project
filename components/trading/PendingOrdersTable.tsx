@@ -49,7 +49,7 @@ export default function PendingOrdersTable() {
                 const sizeUsd = order.price * order.amount;
 
                 return (
-                  <tr key={order.id} className="hover:bg-zinc-800/10 transition-colors">
+                  <tr key={order.id} data-testid={`pending-order-row-${order.symbol}`} className="hover:bg-zinc-800/10 transition-colors">
                     <td className="px-4 py-3.5">
                       <div className="font-semibold text-zinc-200">
                         {order.symbol.replace("USDT", "")}
@@ -91,6 +91,7 @@ export default function PendingOrdersTable() {
                     <td className="px-4 py-3.5 text-center">
                       <button
                         onClick={() => cancelOrder(order.id)}
+                        data-testid={`cancel-order-${order.symbol}`}
                         className="bg-zinc-800 hover:bg-rose-500/20 hover:text-rose-400 border border-zinc-700 hover:border-rose-500/30 text-zinc-300 font-semibold px-2.5 py-1 rounded text-[10px] transition-all"
                       >
                         Cancel

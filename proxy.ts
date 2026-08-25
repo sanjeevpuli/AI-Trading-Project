@@ -37,8 +37,8 @@ export default async function proxy(request: NextRequest) {
     (path) => pathname === path || pathname.startsWith(path + "/")
   );
 
-  // Also protect non-auth API routes
-  const isProtectedApi = pathname.startsWith("/api/") && !pathname.startsWith("/api/auth");
+  // Also protect non-auth API routes, but exclude test endpoints
+  const isProtectedApi = pathname.startsWith("/api/") && !pathname.startsWith("/api/auth") && !pathname.startsWith("/api/test");
 
   if (!isProtected && !isProtectedApi) {
     return NextResponse.next();

@@ -115,6 +115,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   children: [
                     TextFormField(
+                      key: const Key('login_email_input'),
                       controller: _emailCtrl,
                       keyboardType: TextInputType.emailAddress,
                       style: const TextStyle(color: AppColors.textPrimary),
@@ -126,6 +127,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
+                      key: const Key('login_password_input'),
                       controller: _passwordCtrl,
                       obscureText: _obscurePassword,
                       style: const TextStyle(color: AppColors.textPrimary),
@@ -153,6 +155,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       width: double.infinity,
                       height: 52,
                       child: ElevatedButton(
+                        key: const Key('login_submit_btn'),
                         onPressed: _loading ? null : _login,
                         child: _loading
                             ? const SizedBox(width: 20, height: 20,

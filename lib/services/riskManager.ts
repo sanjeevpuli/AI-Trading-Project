@@ -107,3 +107,79 @@ export function checkMarginLiquidation(
 
   return { liquidateAll: false };
 }
+
+/**
+ * Calculates the final executable quantity for a trade proposed by the AI layer.
+ * The AI's recommended risk percentage is purely advisory.
+ * This deterministic Risk Engine evaluates margin, exposure, and portfolio equity limits
+ * to compute a mathematically valid quantity, or rejects it entirely.
+ */
+export function calculateExecutableQuantity(
+  symbol: string,
+  type: "BUY" | "SELL",
+  currentPrice: number,
+  cash: number,
+  positions: Position[],
+  recommendedRiskPct: number | null
+): { quantity: number; error?: string } {
+  // If price is zero or negative, reject
+  if (currentPrice <= 0) {
+    return { quantity: 0, error: "Invalid current price." };
+  }
+
+  // Calculate current portfolio stats
+  let currentUnrealizedPnL = 0;
+  let singleAssetPositionValue = 0;
+
+  positions.forEach((pos) => {
+    currentUnrealizedPnL += pos.pnl;
+    if (pos.symbol === symbol) {
+      singleAssetPositionValue += pos.entryPrice * pos.amount;
+    }
+  });
+
+  const currentEquity = cash + currentUnrealizedPnL;
+
+  if (currentEquity <= 0) {
+    return { quantity: 0, error: "Portfolio equity is depleted." };
+  }
+
+  // Baseline risk sizing: Use recommended risk (capped at 10% per trade) or default to 5%
+  let targetRiskPct = recommendedRiskPct !== null ? recommendedRiskPct : 5;
+  targetRiskPct = Math.min(Math.max(targetRiskPct, 1), 10); // Clamp between 1% and 10%
+
+  // Target trade value in quote currency (e.g. USDT)
+  let targetOrderValue = (currentEquity * targetRiskPct) / 100;
+
+  // Simulate order validation to adjust down if needed
+  let quantity = targetOrderValue / currentPrice;
+
+  // We loop to reduce quantity if it violates limits (Leverage, Exposure)
+  let isValid = false;
+  let finalError = "Order exceeds risk limits even after adjustment.";
+  let iterations = 0;
+
+  while (!isValid && quantity > 0 && iterations < 10) {
+    const check = validateOrderExecution(
+      { symbol, type: type === "BUY" ? "LONG" : "SHORT", amount: quantity, price: currentPrice },
+      cash,
+      positions
+    );
+
+    if (check.allowed) {
+      isValid = true;
+      finalError = "";
+    } else {
+      // Reduce quantity by 10% and try again
+      quantity = quantity * 0.9;
+      finalError = check.error || "Risk limits exceeded.";
+    }
+    iterations++;
+  }
+
+  if (!isValid || quantity * currentPrice < 10) { // Minimum order size 10 USDT
+    return { quantity: 0, error: isValid ? "Order size too small after risk adjustment." : finalError };
+  }
+
+  return { quantity: Number(quantity.toFixed(6)) };
+}

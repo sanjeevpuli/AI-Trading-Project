@@ -187,6 +187,7 @@ export default function TradingPanel() {
           <div className="flex gap-2 mt-4">
             <button
               onClick={() => setOrderMode("MARKET")}
+              data-testid="ordermode-market"
               className={`flex-1 py-1 text-xs font-semibold rounded-full border transition-colors ${
                 orderMode === "MARKET" ? "bg-zinc-800 text-zinc-100 border-zinc-700" : "bg-transparent text-zinc-500 border-transparent hover:text-zinc-300"
               }`}
@@ -195,6 +196,7 @@ export default function TradingPanel() {
             </button>
             <button
               onClick={() => setOrderMode("LIMIT")}
+              data-testid="ordermode-limit"
               className={`flex-1 py-1 text-xs font-semibold rounded-full border transition-colors ${
                 orderMode === "LIMIT" ? "bg-zinc-800 text-zinc-100 border-zinc-700" : "bg-transparent text-zinc-500 border-transparent hover:text-zinc-300"
               }`}
@@ -208,6 +210,7 @@ export default function TradingPanel() {
             <button
               type="button"
               onClick={() => setOrderType("LONG")}
+              data-testid="ordertype-long"
               className={`py-1.5 text-xs font-semibold rounded transition-colors ${
                 orderType === "LONG"
                   ? "bg-emerald-600 text-white"
@@ -219,6 +222,7 @@ export default function TradingPanel() {
             <button
               type="button"
               onClick={() => setOrderType("SHORT")}
+              data-testid="ordertype-short"
               className={`py-1.5 text-xs font-semibold rounded transition-colors ${
                 orderType === "SHORT"
                   ? "bg-rose-600 text-white"
@@ -255,6 +259,7 @@ export default function TradingPanel() {
                     type="number"
                     step="any"
                     value={limitPrice}
+                    data-testid="limit-price-input"
                     onChange={(e) => {
                       setLimitPrice(e.target.value);
                       setFormError(null);
@@ -285,6 +290,7 @@ export default function TradingPanel() {
                   step="any"
                   min="0.000001"
                   value={amount}
+                  data-testid="quantity-input"
                   onChange={(e) => {
                     setAmount(e.target.value);
                     setFormError(null);
@@ -301,6 +307,7 @@ export default function TradingPanel() {
                   <button
                     type="button"
                     key={pct}
+                    data-testid={`pct-button-${pct}`}
                     onClick={() => handlePercentageClick(pct)}
                     className="bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-bold text-zinc-400 hover:text-zinc-100 py-1 rounded transition-colors"
                   >
@@ -317,6 +324,7 @@ export default function TradingPanel() {
                   <input
                     type="checkbox"
                     checked={useSl}
+                    data-testid="stoploss-checkbox"
                     onChange={(e) => setUseSl(e.target.checked)}
                     className="rounded border-zinc-800 text-blue-600 focus:ring-0 focus:ring-offset-0 bg-zinc-900"
                   />
@@ -334,6 +342,7 @@ export default function TradingPanel() {
                     type="number"
                     step="any"
                     value={slPrice}
+                    data-testid="stoploss-input"
                     onChange={(e) => { setSlPrice(e.target.value); setFormError(null); }}
                     className="w-full bg-zinc-900 border border-zinc-800 text-zinc-100 text-xs rounded pl-3 pr-12 py-1.5 focus:outline-none focus:border-zinc-700"
                     placeholder="Trigger price"
@@ -350,6 +359,7 @@ export default function TradingPanel() {
                   <input
                     type="checkbox"
                     checked={useTp}
+                    data-testid="takeprofit-checkbox"
                     onChange={(e) => setUseTp(e.target.checked)}
                     className="rounded border-zinc-800 text-blue-600 focus:ring-0 focus:ring-offset-0 bg-zinc-900"
                   />
@@ -367,6 +377,7 @@ export default function TradingPanel() {
                     type="number"
                     step="any"
                     value={tpPrice}
+                    data-testid="takeprofit-input"
                     onChange={(e) => { setTpPrice(e.target.value); setFormError(null); }}
                     className="w-full bg-zinc-900 border border-zinc-800 text-zinc-100 text-xs rounded pl-3 pr-12 py-1.5 focus:outline-none focus:border-zinc-700"
                     placeholder="Trigger price"
@@ -399,6 +410,7 @@ export default function TradingPanel() {
 
           <button
             onClick={handlePreview}
+            data-testid="preview-order-button"
             className={`w-full py-2.5 text-xs font-semibold text-white rounded transition-colors ${
               orderType === "LONG"
                 ? "bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-950/20"
@@ -465,12 +477,14 @@ export default function TradingPanel() {
             <div className="flex gap-3">
               <button
                 onClick={() => setShowConfirmModal(false)}
+                data-testid="confirm-cancel-button"
                 className="flex-1 py-2 text-xs font-semibold text-zinc-300 bg-zinc-800 hover:bg-zinc-700 rounded transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmOrder}
+                data-testid="confirm-execute-button"
                 className={`flex-1 py-2 text-xs font-semibold text-white rounded transition-colors ${
                   orderType === "LONG"
                     ? "bg-emerald-600 hover:bg-emerald-500"

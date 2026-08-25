@@ -60,7 +60,7 @@ export default function OpenPositionsTable() {
                 const sizeUsd = pos.entryPrice * pos.amount;
 
                 return (
-                  <tr key={pos.id} className="hover:bg-zinc-800/10 transition-colors">
+                  <tr key={pos.id} data-testid={`position-row-${pos.symbol}`} className="hover:bg-zinc-800/10 transition-colors">
                     <td className="px-4 py-3.5">
                       <div className="font-semibold text-zinc-200">
                         {pos.symbol.replace("USDT", "")}
@@ -122,6 +122,7 @@ export default function OpenPositionsTable() {
                     <td className="px-4 py-3.5 text-center">
                       <button
                         onClick={() => closePosition(pos.id, "MANUAL")}
+                        data-testid={`close-position-${pos.symbol}`}
                         className="bg-zinc-800 hover:bg-rose-500/20 hover:text-rose-400 border border-zinc-700 hover:border-rose-500/30 text-zinc-300 font-semibold px-2.5 py-1 rounded text-[10px] transition-all"
                       >
                         Close

@@ -1,7 +1,22 @@
 require('dotenv').config();
+const { PrismaNeon } = require("@prisma/adapter-neon");
 const { PrismaClient } = require("@prisma/client");
-const prisma = new PrismaClient();
+
+const connectionString = process.env.DATABASE_URL;
+const adapter = new PrismaNeon(
+  { connectionString },
+  {
+    onPoolError: (err) => {
+      console.warn("[DB Client Warning] Pool error caught safely:", err.message);
+    },
+    onConnectionError: (err) => {
+      console.warn("[DB Client Warning] Connection error caught safely:", err.message);
+    }
+  }
+);
+const prisma = new PrismaClient({ adapter });
 const crypto = require("crypto");
+const jwt = require("jsonwebtoken");
 
 const BASE_URL = "http://localhost:3000";
 
@@ -30,20 +45,14 @@ async function runTests() {
     
     console.log(`Created test user: ${user.email} (ID: ${user.id})`);
     
-    const sessionToken = crypto.randomUUID();
-    await prisma.session.create({
-      data: {
-        sessionToken,
-        userId: user.id,
-        expires: new Date(Date.now() + 3600000)
-      }
-    });
-    const cookie = `next-auth.session-token=${sessionToken}`;
+    const JWT_SECRET = process.env.JWT_SECRET || "supersecretkeyforaitradingplatform2026jwt";
+    const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: "7d" });
+    const cookie = `auth_token=${token}`;
     const headers = {
       "Content-Type": "application/json",
       "Cookie": cookie
     };
-    console.log("Authentication headers ready.");
+    console.log("Authentication headers ready (JWT signed).");
 
     console.log(`\n==================================================`);
     console.log(`TEST 1 — MARKET PRICE MANIPULATION`);
@@ -218,10 +227,10 @@ async function runTests() {
     await prisma.position.deleteMany({ where: { userId: user.id } });
     await prisma.order.deleteMany({ where: { userId: user.id } });
     await prisma.portfolio.deleteMany({ where: { userId: user.id } });
-    await prisma.session.deleteMany({ where: { userId: user.id } });
     await prisma.user.delete({ where: { id: user.id } });
     
     console.log("Test 14 PASS: All temporary test records deleted.");
+    await prisma.$disconnect();
     
   } catch(e) {
     console.error("TEST SCRIPT ERROR:", e);
@@ -230,9 +239,9 @@ async function runTests() {
       await prisma.position.deleteMany({ where: { userId: user.id } });
       await prisma.order.deleteMany({ where: { userId: user.id } });
       await prisma.portfolio.deleteMany({ where: { userId: user.id } });
-      await prisma.session.deleteMany({ where: { userId: user.id } });
       await prisma.user.delete({ where: { id: user.id } });
     }
+    await prisma.$disconnect();
   }
 }
 

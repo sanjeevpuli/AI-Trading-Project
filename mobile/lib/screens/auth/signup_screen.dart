@@ -82,6 +82,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 child: Column(
                   children: [
                     TextFormField(
+                      key: const Key('signup_email_input'),
                       controller: _emailCtrl,
                       keyboardType: TextInputType.emailAddress,
                       style: const TextStyle(color: AppColors.textPrimary),
@@ -97,6 +98,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
+                      key: const Key('signup_password_input'),
                       controller: _passwordCtrl,
                       obscureText: _obscure,
                       style: const TextStyle(color: AppColors.textPrimary),
@@ -117,6 +119,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
+                      key: const Key('signup_confirm_input'),
                       controller: _confirmCtrl,
                       obscureText: _obscure,
                       style: const TextStyle(color: AppColors.textPrimary),
@@ -134,6 +137,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                       width: double.infinity,
                       height: 52,
                       child: ElevatedButton(
+                        key: const Key('signup_submit_btn'),
                         onPressed: _loading ? null : _signup,
                         child: _loading
                             ? const SizedBox(width: 20, height: 20,

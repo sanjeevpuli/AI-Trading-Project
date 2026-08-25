@@ -4,8 +4,10 @@ class ApiConfig {
   // For emulator: http://10.0.2.2:3000
   // For physical device on same network: http://192.168.x.x:3000
   // For production: https://your-domain.com
-  static const bool useEmulator = false; // Set to true for emulator, false for physical device
-  static const String baseUrl = 'http://127.0.0.1:3000';
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://127.0.0.1:3000',
+  );
 
   // Auth
   static const String login = '/api/auth/login';

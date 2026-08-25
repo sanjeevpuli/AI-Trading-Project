@@ -1,16 +1,24 @@
 import { PrismaClient } from "@prisma/client";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { Pool } from "pg";
+import { PrismaNeon } from "@prisma/adapter-neon";
+import { config as dotenvConfig } from "dotenv";
+import { neonConfig } from "@neondatabase/serverless";
+import ws from "ws";
 
-const connectionString = process.env.DATABASE_URL;
+dotenvConfig();
+neonConfig.webSocketConstructor = ws;
+
+console.error("[DB initialization] process.env.DATABASE_URL is:", process.env.DATABASE_URL);
+let connectionString = process.env.DIRECT_URL || process.env.DATABASE_URL;
+if (connectionString && connectionString.startsWith('"') && connectionString.endsWith('"')) {
+  connectionString = connectionString.slice(1, -1);
+}
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
-  pool: Pool | undefined;
+  adapter: PrismaNeon | undefined;
 };
 
-const pool = globalForPrisma.pool ?? new Pool({ connectionString });
-const adapter = new PrismaPg(pool);
+const adapter = globalForPrisma.adapter ?? new PrismaNeon({ connectionString });
 
 export const prisma =
   globalForPrisma.prisma ??
@@ -21,5 +29,5 @@ export const prisma =
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
-  globalForPrisma.pool = pool;
+  globalForPrisma.adapter = adapter;
 }

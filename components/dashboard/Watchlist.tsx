@@ -72,6 +72,7 @@ export default function Watchlist() {
               return (
                 <li
                   key={symbol}
+                  data-testid={`watchlist-item-${symbol}`}
                   onClick={() => {
                     setSelectedAsset(symbol);
                     router.push("/trading");

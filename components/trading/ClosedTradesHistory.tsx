@@ -88,7 +88,7 @@ export default function ClosedTradesHistory() {
                 });
 
                 return (
-                  <tr key={trade.id} className="hover:bg-zinc-800/10 transition-colors">
+                  <tr key={trade.id} data-testid={`trade-row-${trade.symbol}`} className="hover:bg-zinc-800/10 transition-colors">
                     <td className="px-4 py-3 text-zinc-400">
                       <div className="font-medium text-zinc-300">{formattedTime}</div>
                       <div className="text-[10px] text-zinc-500">{formattedDate}</div>
