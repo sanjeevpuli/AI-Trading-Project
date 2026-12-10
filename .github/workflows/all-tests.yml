@@ -20,10 +20,10 @@ jobs:
 
       - name: Install Root & Test Dependencies
         run: |
-          npm ci --ignore-scripts
+          npm install --ignore-scripts
           npx prisma generate
-          npm --prefix selenium-tests ci --ignore-scripts
-          npm --prefix appium-tests ci --ignore-scripts
+          npm --prefix selenium-tests install --ignore-scripts
+          npm --prefix appium-tests install --ignore-scripts
 
       # 1. Selenium E2E Excel Report
       - name: Run Selenium E2E Report / Suite
