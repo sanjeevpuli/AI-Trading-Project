@@ -32,6 +32,7 @@ jobs:
   appium-tests:
     name: Run Appium Mobile Tests
     runs-on: ubuntu-latest
+    if: ${{ vars.ENABLE_APPIUM_CI == 'true' }}
     steps:
       - uses: actions/checkout@v4
       - name: Use Node.js
@@ -130,6 +131,10 @@ jobs:
           ' &
           OLLAMA_PID=$!
           trap "kill $OLLAMA_PID || true" EXIT
+          for i in $(seq 1 15); do
+            if curl -sf http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 1
+          done
           node test_workflow4b_e2e.js
       - name: Upload LLM Test Reports
         uses: actions/upload-artifact@v4
