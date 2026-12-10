@@ -16,14 +16,14 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install Root & Test Dependencies
         run: |
-          npm install --ignore-scripts
+          npm ci --ignore-scripts
           npx prisma generate
-          npm --prefix selenium-tests install --ignore-scripts
-          npm --prefix appium-tests install --ignore-scripts
+          npm --prefix selenium-tests ci --ignore-scripts
+          npm --prefix appium-tests ci --ignore-scripts
 
       # 1. Selenium E2E Excel Report
       - name: Run Selenium E2E Report / Suite
