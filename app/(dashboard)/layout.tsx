@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
+import { useTradingStore } from "@/lib/store/tradingStore";
 
 const mobileNavItems = [
   { name: "Dashboard", path: "/dashboard", icon: "📊" },
@@ -19,31 +20,43 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading, refresh } = useAuth();
+  const fetchDashboardData = useTradingStore((s) => s.fetchDashboardData);
   const [mounted, setMounted] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
   const hasRefreshed = useRef(false);
+  const hasFetchedDashboard = useRef(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  useEffect(() => {
+    if (user && !hasFetchedDashboard.current) {
+      hasFetchedDashboard.current = true;
+      fetchDashboardData();
+    }
+  }, [user, fetchDashboardData]);
+
   // On mount: if AuthContext still has stale pre-login state (user=null),
-  // re-verify once. This handles router.push() after login without refresh().
+  // re-verify once and wait for completion before considering a redirect.
   useEffect(() => {
     if (!hasRefreshed.current) {
       hasRefreshed.current = true;
       if (!user) {
-        refresh();
+        Promise.resolve(refresh()).finally(() => setAuthChecked(true));
+      } else {
+        setAuthChecked(true);
       }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Redirect only after loading is fully settled and user is confirmed absent
+  // Redirect only after loading and refresh check are fully settled and user is absent
   useEffect(() => {
-    if (!loading && !user && hasRefreshed.current) {
+    if (authChecked && !loading && !user) {
       router.replace("/login");
     }
-  }, [user, loading, router]);
+  }, [authChecked, user, loading, router]);
 
   if (loading || !user) {
     return (

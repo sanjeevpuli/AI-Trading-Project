@@ -25,19 +25,22 @@ export default function AnalyticsPage() {
 
   const wins = history.filter((t) => t.pnl > 0);
   const losses = history.filter((t) => t.pnl < 0);
-  const avgWin = wins.length > 0 ? wins.reduce((a, t) => a + t.pnl, 0) / wins.length : 0;
-  const avgLoss = losses.length > 0 ? Math.abs(losses.reduce((a, t) => a + t.pnl, 0) / losses.length) : 0;
-  const profitFactor = avgLoss > 0 ? avgWin / avgLoss : 0;
+  const grossProfit = wins.reduce((a, t) => a + t.pnl, 0);
+  const grossLoss = Math.abs(losses.reduce((a, t) => a + t.pnl, 0));
+  const avgWin = wins.length > 0 ? grossProfit / wins.length : 0;
+  const avgLoss = losses.length > 0 ? grossLoss / losses.length : 0;
+  const profitFactor = grossLoss > 0 ? grossProfit / grossLoss : grossProfit > 0 ? 99.9 : 0;
+  const totalReturnPct = ((stats.totalValue - 100000) / 100000) * 100;
 
   const summaryCards = [
     { label: "Portfolio Value", value: `$${stats.totalValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, color: "text-zinc-100" },
-    { label: "Total P&L", value: `${stats.realizedPnL >= 0 ? "+" : ""}$${stats.realizedPnL.toFixed(2)}`, color: stats.realizedPnL >= 0 ? "text-emerald-400" : "text-red-400" },
+    { label: "Total Return", value: `${totalReturnPct >= 0 ? "+" : ""}${totalReturnPct.toFixed(2)}%`, color: totalReturnPct >= 0 ? "text-emerald-400" : "text-rose-400" },
+    { label: "Realized P&L", value: `${stats.realizedPnL >= 0 ? "+" : ""}$${stats.realizedPnL.toFixed(2)}`, color: stats.realizedPnL >= 0 ? "text-emerald-400" : "text-rose-400" },
     { label: "Win Rate", value: `${stats.winRate.toFixed(1)}%`, color: stats.winRate >= 50 ? "text-emerald-400" : "text-amber-400" },
-    { label: "Sharpe Ratio", value: stats.sharpeRatio.toString(), color: stats.sharpeRatio >= 1 ? "text-emerald-400" : "text-blue-400" },
+    { label: "Sharpe Ratio", value: stats.sharpeRatio.toFixed(2), color: stats.sharpeRatio >= 1 ? "text-emerald-400" : "text-blue-400" },
     { label: "Profit Factor", value: profitFactor.toFixed(2), color: profitFactor >= 1.5 ? "text-emerald-400" : "text-amber-400" },
-    { label: "Max Drawdown", value: `-${stats.maxDrawdown}%`, color: stats.maxDrawdown > 15 ? "text-red-400" : "text-amber-400" },
-    { label: "Total Trades", value: history.length.toString(), color: "text-zinc-100" },
-    { label: "Avg. Win", value: `$${avgWin.toFixed(2)}`, color: "text-emerald-400" },
+    { label: "Max Drawdown", value: `-${stats.maxDrawdown.toFixed(2)}%`, color: stats.maxDrawdown > 15 ? "text-rose-400" : "text-amber-400" },
+    { label: "Avg Win / Loss", value: `$${avgWin.toFixed(0)} / $${avgLoss.toFixed(0)}`, color: "text-zinc-100" },
   ];
 
   return (
@@ -87,8 +90,8 @@ export default function AnalyticsPage() {
       {history.length > 0 && (
         <div>
           <h2 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-4">Recent Trades Performance</h2>
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
-            <table className="w-full text-sm">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-x-auto">
+            <table className="w-full text-sm min-w-[600px]">
               <thead>
                 <tr className="border-b border-zinc-800">
                   <th className="text-left px-4 py-3 text-xs font-semibold text-zinc-500 uppercase">Symbol</th>

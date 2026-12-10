@@ -32,7 +32,7 @@ const getSeverityColor = (severity: "info" | "warning" | "success" | "danger" = 
 
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [filter, setFilter] = useState<"all" | "trade" | "agent" | "system">("all");
+  const [filter, setFilter] = useState<"all" | "trade" | "agent" | "risk" | "system">("all");
   const [mounted, setMounted] = useState(false);
   const history = useTradingStore((s) => s.history);
   const positions = useTradingStore((s) => s.positions);
@@ -94,6 +94,7 @@ export default function NotificationsPage() {
     if (filter === "all") return true;
     if (filter === "trade") return n.type === "TRADE_EXECUTED" || n.type === "POSITION_CLOSED" || n.type === "STOP_LOSS" || n.type === "TAKE_PROFIT";
     if (filter === "agent") return n.type === "AI_CONSENSUS";
+    if (filter === "risk") return n.type === "RISK_ALERT" || n.type === "PORTFOLIO_ALERT";
     if (filter === "system") return n.type === "SYSTEM";
     return true;
   });
@@ -102,6 +103,7 @@ export default function NotificationsPage() {
     all: "All Logs",
     trade: "Trades",
     agent: "AI Agents",
+    risk: "Risk Alerts",
     system: "System",
   };
 
@@ -136,11 +138,12 @@ export default function NotificationsPage() {
         </div>
       </div>
 
-      <div className="flex border-b border-zinc-800">
-        {(["all", "trade", "agent", "system"] as const).map((tab) => {
+      <div className="flex flex-wrap border-b border-zinc-800">
+        {(["all", "trade", "agent", "risk", "system"] as const).map((tab) => {
           const count = tab === "all" ? notifications.length : notifications.filter((n) => {
             if (tab === "trade") return n.type === "TRADE_EXECUTED" || n.type === "POSITION_CLOSED" || n.type === "STOP_LOSS" || n.type === "TAKE_PROFIT";
             if (tab === "agent") return n.type === "AI_CONSENSUS";
+            if (tab === "risk") return n.type === "RISK_ALERT" || n.type === "PORTFOLIO_ALERT";
             if (tab === "system") return n.type === "SYSTEM";
             return false;
           }).length;

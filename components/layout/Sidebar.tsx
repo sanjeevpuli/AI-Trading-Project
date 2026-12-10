@@ -6,15 +6,16 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 
-const navSections = [
+export const navSections = [
   {
     title: "Core Trading",
     items: [
       { name: "Dashboard", path: "/dashboard", icon: "📊" },
+      { name: "Markets", path: "/markets", icon: "🌐" },
       { name: "Paper Trading", path: "/trading", icon: "📈" },
       { name: "Watchlist", path: "/watchlist", icon: "⭐" },
       { name: "Market Scanner", path: "/scanner", icon: "🔍" },
-      { name: "Signals Center", path: "/signals", icon: "📡" },
+      { name: "Trading Signals", path: "/signals", icon: "📡" },
     ],
   },
   {
@@ -24,14 +25,16 @@ const navSections = [
       { name: "Open Positions", path: "/positions", icon: "🎯" },
       { name: "Trade History", path: "/history", icon: "📜" },
       { name: "Risk Management", path: "/risk", icon: "🛡️" },
-      { name: "Performance Analytics", path: "/analytics", icon: "📉" },
+      { name: "Analytics", path: "/analytics", icon: "📉" },
     ],
   },
   {
-    title: "System & Config",
+    title: "AI & System",
     items: [
       { name: "AI Agents", path: "/agents", icon: "🤖" },
       { name: "Backtesting", path: "/backtesting", icon: "🧪" },
+      { name: "News & Sentiment", path: "/news", icon: "📰" },
+      { name: "Notifications", path: "/notifications", icon: "🔔" },
       { name: "Settings", path: "/settings", icon: "⚙️" },
     ],
   },
@@ -66,9 +69,9 @@ export default function Sidebar() {
   return (
     <aside className="w-64 bg-zinc-950 border-r border-zinc-800 hidden lg:flex flex-col select-none shrink-0">
       <div className="h-16 flex items-center px-6 border-b border-zinc-800">
-        <span className="text-lg font-bold text-zinc-100 flex items-center gap-2">
-          <span className="text-blue-500">◆</span> QuantAI
-        </span>
+        <Link href="/dashboard" className="text-lg font-bold text-zinc-100 flex items-center gap-2">
+          <span className="text-blue-500">◆</span> Aegis AI
+        </Link>
       </div>
 
       <div className="flex-1 overflow-y-auto py-6 px-4 space-y-6 scrollbar-thin scrollbar-thumb-zinc-800">

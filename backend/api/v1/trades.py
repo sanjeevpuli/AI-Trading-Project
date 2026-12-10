@@ -1,59 +1,46 @@
-from fastapi import APIRouter, HTTPException
-from typing import List
-from models.schemas import TradeRequest, TradeResponse, ClosedTrade
-from datetime import datetime, timedelta
-import uuid
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+from sqlalchemy import text
+from typing import Any, Dict, List
+from core.security import get_current_user
+from database.session import get_db
+from models.schemas import ClosedTrade
 
 router = APIRouter(prefix="/trades", tags=["Trades"])
 
+
 @router.get("", response_model=List[ClosedTrade])
-async def get_trade_history():
-    # Realistic mock historical closed trades
-    now = datetime.utcnow()
+def get_trade_history(
+    limit: int = Query(default=50, ge=1, le=200),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    user_id = current_user["id"]
+    if not user_id:
+        return []
+
+    rows = db.execute(
+        text(
+            'SELECT id, symbol, type, amount, "entryPrice", "exitPrice", pnl, "pnlPercentage", '
+            '"entryTime", "exitTime", "exitReason" '
+            'FROM "Trade" WHERE "userId" = :uid ORDER BY "exitTime" DESC LIMIT :lim'
+        ),
+        {"uid": user_id, "lim": limit},
+    ).mappings().all()
+
     return [
         ClosedTrade(
-            id=str(uuid.uuid4()),
-            symbol="BTCUSDT",
-            type="LONG",
-            amount=0.5,
-            entry_price=67500.0,
-            exit_price=68100.0,
-            pnl=300.0,
-            pnl_percentage=0.88,
-            entry_time=now - timedelta(hours=2),
-            exit_time=now - timedelta(minutes=15),
-            exit_reason="TAKE_PROFIT"
-        ),
-        ClosedTrade(
-            id=str(uuid.uuid4()),
-            symbol="ETHUSDT",
-            type="SHORT",
-            amount=2.0,
-            entry_price=3900.0,
-            exit_price=3860.0,
-            pnl=80.0,
-            pnl_percentage=1.02,
-            entry_time=now - timedelta(hours=5),
-            exit_time=now - timedelta(hours=4),
-            exit_reason="MANUAL"
+            id=str(r["id"]),
+            symbol=str(r["symbol"]),
+            type=str(r["type"]),
+            amount=float(r["amount"]),
+            entry_price=float(r["entryPrice"]),
+            exit_price=float(r["exitPrice"]),
+            pnl=float(r["pnl"]),
+            pnl_percentage=float(r["pnlPercentage"]),
+            entry_time=r["entryTime"],
+            exit_time=r["exitTime"],
+            exit_reason=str(r["exitReason"]),
         )
+        for r in rows
     ]
-
-@router.post("/execute", response_model=TradeResponse)
-async def execute_trade(request: TradeRequest):
-    # Simulated execution
-    if request.amount <= 0:
-        raise HTTPException(status_code=400, detail="Amount must be greater than zero")
-        
-    fee = request.price * request.amount * 0.001  # 0.1% simulated fee
-    
-    return TradeResponse(
-        id=str(uuid.uuid4()),
-        symbol=request.symbol,
-        type=request.type,
-        amount=request.amount,
-        entry_price=request.price,
-        status="FILLED",
-        fee=fee,
-        timestamp=datetime.utcnow()
-    )

@@ -57,7 +57,7 @@ export default function PositionsPage() {
           },
           {
             label: "Total Exposure",
-            value: `${(stats.exposure * 100).toFixed(1)}%`,
+            value: `${stats.exposure.toFixed(1)}%`,
             color: "text-amber-400",
           },
           {

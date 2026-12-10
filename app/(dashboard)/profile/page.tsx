@@ -49,7 +49,7 @@ export default function ProfilePage() {
             {user?.email || "Anonymous Trader"}
           </h2>
           <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-400 font-semibold mt-2">
-            PRO trader (Paper)
+            Simulated Paper Trader
           </span>
 
           <div className="w-full border-t border-zinc-800 mt-6 pt-6 space-y-3 text-left">
@@ -59,7 +59,7 @@ export default function ProfilePage() {
             </div>
             <div>
               <p className="text-xs text-zinc-500">Leverage Limit</p>
-              <p className="text-sm font-semibold text-zinc-200 mt-0.5">20x max</p>
+              <p className="text-sm font-semibold text-zinc-200 mt-0.5">3.0x max (1.0x Cash Collateral)</p>
             </div>
           </div>
         </div>
@@ -82,11 +82,11 @@ export default function ProfilePage() {
               </div>
               <div>
                 <p className="text-xs text-zinc-500">Account Type</p>
-                <p className="text-sm font-medium text-zinc-300 mt-0.5">Live Production Account</p>
+                <p className="text-sm font-medium text-zinc-300 mt-0.5">Simulated Paper Account</p>
               </div>
               <div>
-                <p className="text-xs text-zinc-500">Date Joined</p>
-                <p className="text-sm font-medium text-zinc-300 mt-0.5">Aug 2026</p>
+                <p className="text-xs text-zinc-500">Environment</p>
+                <p className="text-sm font-medium text-zinc-300 mt-0.5">Aegis AI Reviewer Edition</p>
               </div>
             </div>
           </div>

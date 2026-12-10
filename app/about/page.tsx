@@ -2,12 +2,12 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "About — QuantAI Trading Platform",
-  description: "Learn about the QuantAI platform — built for traders who want to learn algorithmic trading without financial risk.",
+  title: "About — Aegis AI Trading Intelligence",
+  description: "Learn about the Aegis AI platform — built for traders who want to study algorithmic trading without financial risk.",
 };
 
 const team = [
-  { initial: "Q", name: "QuantAI Engine", role: "AI Consensus System", color: "bg-blue-600" },
+  { initial: "A", name: "Aegis AI Supervisor", role: "Multi-Agent Orchestrator", color: "bg-blue-600" },
   { initial: "T", name: "Technical Agent", role: "Chart Analysis & Indicators", color: "bg-indigo-600" },
   { initial: "S", name: "Sentiment Agent", role: "News & Social Analytics", color: "bg-purple-600" },
   { initial: "R", name: "Risk Agent", role: "Capital Protection", color: "bg-emerald-600" },
@@ -21,7 +21,7 @@ export default function AboutPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
             <span className="text-blue-500 text-xl">◆</span>
-            <span className="text-xl font-bold text-zinc-100">QuantAI</span>
+            <span className="text-xl font-bold text-zinc-100">Aegis AI</span>
           </Link>
           <div className="hidden md:flex items-center gap-8 text-sm text-zinc-400">
             <Link href="/features" className="hover:text-zinc-100 transition">Features</Link>
@@ -38,7 +38,7 @@ export default function AboutPage() {
       <main className="pt-28 pb-24 px-4 sm:px-6">
         <div className="max-w-4xl mx-auto">
           <div className="text-center mb-16">
-            <h1 className="text-4xl sm:text-5xl font-extrabold text-zinc-100 mb-4">About QuantAI</h1>
+            <h1 className="text-4xl sm:text-5xl font-extrabold text-zinc-100 mb-4">About Aegis AI</h1>
             <p className="text-zinc-400 text-xl max-w-2xl mx-auto">
               Built for traders who want to master algorithmic trading — without putting real capital at risk.
             </p>
@@ -48,7 +48,7 @@ export default function AboutPage() {
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8">
               <h2 className="text-2xl font-bold text-zinc-100 mb-4">Our Mission</h2>
               <p className="text-zinc-400 leading-relaxed">
-                QuantAI was built to democratize algorithmic trading education. Traditional trading platforms either require real capital (risking financial loss) or provide unrealistic simulations. QuantAI bridges this gap by connecting live Binance WebSocket feeds to a sophisticated paper trading engine powered by real AI agents.
+                Aegis AI Trading Intelligence was built to make algorithmic trading education accessible. Traditional trading platforms either require real capital (risking financial loss) or provide unrealistic simulations. Aegis AI bridges this gap by connecting live market feeds to a paper trading engine powered by a simulated multi-agent workflow.
               </p>
               <p className="text-zinc-400 leading-relaxed mt-4">
                 Every price you see is real. Every trade you execute reflects actual market conditions. The only difference? Your capital is virtual — giving you the freedom to experiment, learn, and build confidence without financial risk.

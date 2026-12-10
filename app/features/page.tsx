@@ -2,8 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Features — QuantAI Trading Platform",
-  description: "Discover all the features of QuantAI: AI agents, real-time data, backtesting, portfolio analytics, and risk management.",
+  title: "Features — Aegis AI Trading Intelligence",
+  description: "Discover all the features of Aegis AI: simulated multi-agent workflow, real-time data, backtesting, portfolio analytics, and risk management.",
 };
 
 const sections = [
@@ -94,7 +94,7 @@ export default function FeaturesPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
             <span className="text-blue-500 text-xl">◆</span>
-            <span className="text-xl font-bold text-zinc-100">QuantAI</span>
+            <span className="text-xl font-bold text-zinc-100">Aegis AI</span>
           </Link>
           <div className="hidden md:flex items-center gap-8 text-sm text-zinc-400">
             <Link href="/features" className="text-zinc-100 font-medium">Features</Link>

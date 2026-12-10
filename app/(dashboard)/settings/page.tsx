@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTradingStore } from "@/lib/store/tradingStore";
 
 export default function SettingsPage() {
+  const setSelectedAsset = useTradingStore((s) => s.setSelectedAsset);
+  const setChartTimeframe = useTradingStore((s) => s.setChartTimeframe);
   const [mounted, setMounted] = useState(false);
   const [theme, setTheme] = useState("dark");
   const [defaultSymbol, setDefaultSymbol] = useState("BTCUSDT");
@@ -27,6 +30,8 @@ export default function SettingsPage() {
   });
   
   const [successMsg, setSuccessMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -60,16 +65,25 @@ export default function SettingsPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+    setErrorMsg("");
+    setSuccessMsg("");
+
+    const normalizedSymbol = defaultSymbol.trim().toUpperCase();
+    if (!normalizedSymbol || !normalizedSymbol.endsWith("USDT")) {
+      setErrorMsg("Default symbol must be a valid USDT pair (e.g., BTCUSDT).");
+      return;
+    }
+
+    setSaving(true);
     try {
-      await fetch("/api/settings", {
+      const res = await fetch("/api/settings", {
         method: "PUT",
         headers: {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
           theme,
-          defaultSymbol,
+          defaultSymbol: normalizedSymbol,
           defaultTimeframe,
           riskPreferences,
           tradingPreferences,
@@ -80,11 +94,45 @@ export default function SettingsPage() {
         })
       });
 
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to save settings");
+      }
+
+      setDefaultSymbol(normalizedSymbol);
+      setSelectedAsset(normalizedSymbol);
+      setChartTimeframe(defaultTimeframe);
       setSuccessMsg("Settings updated successfully! ✨");
       setTimeout(() => setSuccessMsg(""), 3000);
     } catch (err) {
       console.error("Failed to save settings", err);
+      setErrorMsg(err instanceof Error ? err.message : "Failed to save settings");
+    } finally {
+      setSaving(false);
     }
+  };
+
+  const handleResetDefaults = async () => {
+    setTheme("dark");
+    setDefaultSymbol("BTCUSDT");
+    setDefaultTimeframe("60");
+    setRiskPreferences("moderate");
+    setTradingPreferences("manual");
+    setLanguage("en");
+    setTimezone("UTC");
+    setNotificationPreferences({
+      tradeExecuted: true,
+      positionClosed: true,
+      stopLossHit: true,
+      takeProfitHit: true,
+      aiConsensus: false,
+      riskAlerts: true,
+      portfolioAlerts: true,
+      systemNotifications: true,
+    });
+    setAiPreferences({ agentAutonomy: "low", riskTolerance: "medium" });
+    setSuccessMsg("Defaults restored (click Save Configuration to persist).");
+    setErrorMsg("");
   };
 
   const handleNotifToggle = (key: keyof typeof notificationPreferences) => {
@@ -113,8 +161,13 @@ export default function SettingsPage() {
       </div>
 
       {successMsg && (
-        <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-lg text-sm text-center font-medium animate-in fade-in duration-200">
+        <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-lg text-sm text-center font-medium">
           {successMsg}
+        </div>
+      )}
+      {errorMsg && (
+        <div className="p-3 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded-lg text-sm text-center font-medium">
+          ⚠️ {errorMsg}
         </div>
       )}
 
@@ -238,15 +291,17 @@ export default function SettingsPage() {
         <div className="pt-4 flex justify-end gap-3">
           <button
             type="button"
+            onClick={handleResetDefaults}
             className="px-5 py-2.5 rounded-xl border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold text-zinc-300 transition-colors"
           >
             Reset Defaults
           </button>
           <button
             type="submit"
-            className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white shadow-lg transition-colors"
+            disabled={saving}
+            className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:bg-blue-800 text-sm font-semibold text-white shadow-lg transition-colors"
           >
-            Save Configuration
+            {saving ? "Saving..." : "Save Configuration"}
           </button>
         </div>
       </form>

@@ -1,13 +1,11 @@
 generator client {
-  provider        = "prisma-client-js"
-  previewFeatures = ["driverAdapters"]
+  provider = "prisma-client-js"
 }
 
 datasource db {
-  provider          = "postgresql"
-  url               = env("DATABASE_URL")
-  directUrl         = env("DIRECT_URL")
-  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 enum OrderType {
@@ -49,6 +47,7 @@ model User {
   passwordResetTokens PasswordResetToken[]
   settings            UserSettings?
   notifications       Notification[]
+  agentSignals        AgentSignal[]
 }
 
 model Portfolio {
@@ -126,6 +125,7 @@ model Order {
 
 model AgentSignal {
   id         String   @id @default(uuid())
+  userId     String?
   symbol     String
   agentId    String
   type       String
@@ -133,8 +133,10 @@ model AgentSignal {
   reason     String
   riskScore  Float
   timestamp  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([timestamp(sort: Desc)])
+  @@index([userId, timestamp(sort: Desc)])
 }
 
 model PortfolioMetrics {

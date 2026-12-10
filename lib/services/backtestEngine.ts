@@ -1,33 +1,56 @@
-import type { Trade, Position, Portfolio } from '@/lib/types/trading';
-import { coordinateAgentConsensus } from './agentCoordinator';
-import { calculateEMA } from '@/lib/indicators';
+import type { Trade, Position, Portfolio } from "@/lib/types/trading";
+import { coordinateAgentConsensus } from "./agentCoordinator";
+import { calculateEMA, calculateRSI, calculateMACD } from "@/lib/indicators";
+
+export interface BacktestCandle {
+  time: string;
+  close: number;
+}
 
 export interface BacktestResult {
   portfolio: Portfolio;
   trades: Trade[];
+  dataSource: "LIVE_BINANCE" | "DEMO_FALLBACK";
   metrics: {
     totalTrades: number;
+    totalReturn: number;
+    totalReturnPct: number;
     winRate: number;
     profitFactor: number;
     maxDrawdown: number;
     sharpeRatio: number;
+    totalFees: number;
+    totalSlippage: number;
   };
 }
 
-export type StrategyType = "AI_CONSENSUS" | "EMA_CROSSOVER";
+export type StrategyType =
+  | "MA_CROSSOVER"
+  | "RSI_STRATEGY"
+  | "MACD_STRATEGY"
+  | "AI_CONSENSUS";
 
 /**
- * Simulate a backtest over a series of price candles.
- * 100% in-memory execution. Does not touch live database.
+ * Simulate a backtest over historical or demo price candles.
+ * 100% in-memory execution. Calculates all metrics from actual simulated trades.
  */
 export async function runBacktest(
   symbol: string,
-  prices: number[],
+  candles: BacktestCandle[] | number[],
   initialCapital: number,
-  strategyType: StrategyType
+  strategyType: StrategyType,
+  options?: { feePct?: number; slippagePct?: number; dataSource?: "LIVE_BINANCE" | "DEMO_FALLBACK" }
 ): Promise<BacktestResult> {
+  const normalizedCandles: BacktestCandle[] = candles.map((c, idx) =>
+    typeof c === "number" ? { time: `Bar ${idx + 1}`, close: c } : c
+  );
+  const prices = normalizedCandles.map((c) => c.close);
+
+  const feeRate = (options?.feePct ?? 0.04) / 100; // 0.04% per side
+  const slippageRate = (options?.slippagePct ?? 0.03) / 100; // 0.03% per side
+
   const portfolio: Portfolio = {
-    id: 'backtest',
+    id: "backtest",
     totalValue: initialCapital,
     cash: initialCapital,
     unrealizedPnL: 0,
@@ -43,142 +66,183 @@ export async function runBacktest(
   };
 
   const trades: Trade[] = [];
-  let currentPosition: Position | null = null;
+  let currentPosition: (Position & { entryFee: number; entrySlippage: number }) | null = null;
   let peakEquity = initialCapital;
   let maxDrawdown = 0;
+  let totalFees = 0;
+  let totalSlippage = 0;
 
-  // Pre-calculate EMA if needed by EMA strategy
-  const ema20 = calculateEMA(prices, 20);
-  const ema50 = calculateEMA(prices, 50);
+  const emaFast = calculateEMA(prices, 12);
+  const emaSlow = calculateEMA(prices, 26);
+  const rsi14 = calculateRSI(prices, 14);
+  const macd = calculateMACD(prices, 12, 26, 9);
 
-  // We need at least 50 candles for indicators to start working correctly
-  for (let i = 50; i < prices.length; i++) {
+  const startIndex = Math.min(35, Math.max(15, Math.floor(prices.length * 0.15)));
+
+  for (let i = startIndex; i < prices.length; i++) {
     const currentPrice = prices[i];
-    const historicalSlice = prices.slice(0, i + 1);
-    
-    // Evaluate Strategy
+    const barTime = normalizedCandles[i].time;
     let action: "BUY" | "SELL" | "HOLD" = "HOLD";
 
-    if (strategyType === "AI_CONSENSUS") {
-      const decision = coordinateAgentConsensus(symbol, historicalSlice, maxDrawdown, currentPosition ? 100 : 0);
-      action = decision.action;
-    } else if (strategyType === "EMA_CROSSOVER") {
-      const currentEma20 = ema20[i];
-      const currentEma50 = ema50[i];
-      const prevEma20 = ema20[i - 1];
-      const prevEma50 = ema50[i - 1];
-
-      if (prevEma20 <= prevEma50 && currentEma20 > currentEma50) {
-        action = "BUY"; // Golden cross
-      } else if (prevEma20 >= prevEma50 && currentEma20 < currentEma50) {
-        action = "SELL"; // Death cross
+    if (strategyType === "MA_CROSSOVER") {
+      const f = emaFast[i];
+      const s = emaSlow[i];
+      const pf = emaFast[i - 1];
+      const ps = emaSlow[i - 1];
+      if (!isNaN(f) && !isNaN(s) && !isNaN(pf) && !isNaN(ps)) {
+        if (pf <= ps && f > s) action = "BUY";
+        else if (pf >= ps && f < s) action = "SELL";
       }
+    } else if (strategyType === "RSI_STRATEGY") {
+      const currRsi = rsi14[i];
+      const prevRsi = rsi14[i - 1];
+      if (!isNaN(currRsi) && !isNaN(prevRsi)) {
+        if (prevRsi < 35 && currRsi >= 35) action = "BUY";
+        else if (currRsi <= 30) action = "BUY";
+        else if (currRsi >= 68) action = "SELL";
+      }
+    } else if (strategyType === "MACD_STRATEGY") {
+      const currHist = macd.histogram[i];
+      const prevHist = macd.histogram[i - 1];
+      if (!isNaN(currHist) && !isNaN(prevHist)) {
+        if (prevHist <= 0 && currHist > 0) action = "BUY";
+        else if (prevHist >= 0 && currHist < 0) action = "SELL";
+      }
+    } else if (strategyType === "AI_CONSENSUS") {
+      const slice = prices.slice(Math.max(0, i - 60), i + 1);
+      const decision = coordinateAgentConsensus(symbol, slice, maxDrawdown, currentPosition ? 100 : 0);
+      action = decision.action;
     }
 
-    // Execution Logic
-    if (action === "BUY" && !currentPosition) {
-      // Open Long
-      const amount = portfolio.cash / currentPrice; // 100% allocation for simple backtest
+    if (action === "BUY" && !currentPosition && portfolio.cash > 10) {
+      const entrySlippagePerUnit = currentPrice * slippageRate;
+      const fillEntryPrice = currentPrice + entrySlippagePerUnit;
+      const allocatableCash = portfolio.cash / (1 + feeRate);
+      const amount = allocatableCash / fillEntryPrice;
+      const entryFee = allocatableCash * feeRate;
+      const entrySlippageCost = entrySlippagePerUnit * amount;
+
+      totalFees += entryFee;
+      totalSlippage += entrySlippageCost;
       portfolio.cash = 0;
+
       currentPosition = {
         id: `pos-${i}`,
         symbol,
         type: "LONG",
-        entryPrice: currentPrice,
-        currentPrice: currentPrice,
+        entryPrice: fillEntryPrice,
+        currentPrice,
         amount,
-        timestamp: new Date().toISOString(), // Mock timestamp for now
+        timestamp: barTime,
         pnl: 0,
-        pnlPercentage: 0
+        pnlPercentage: 0,
+        entryFee,
+        entrySlippage: entrySlippageCost,
       };
     } else if (action === "SELL" && currentPosition) {
-      // Close Long
-      const exitValue = currentPosition.amount * currentPrice;
-      const pnl = exitValue - (currentPosition.amount * currentPosition.entryPrice);
-      portfolio.cash += exitValue;
-      
+      const exitSlippagePerUnit = currentPrice * slippageRate;
+      const fillExitPrice = currentPrice - exitSlippagePerUnit;
+      const grossProceeds = currentPosition.amount * fillExitPrice;
+      const exitFee = grossProceeds * feeRate;
+      const exitSlippageCost = exitSlippagePerUnit * currentPosition.amount;
+
+      totalFees += exitFee;
+      totalSlippage += exitSlippageCost;
+
+      const netProceeds = grossProceeds - exitFee;
+      const costBasis = currentPosition.amount * currentPosition.entryPrice + currentPosition.entryFee;
+      const netPnl = netProceeds - costBasis;
+      const pnlPct = costBasis > 0 ? (netPnl / costBasis) * 100 : 0;
+
+      portfolio.cash += netProceeds;
+
       trades.push({
         id: `trade-${i}`,
         userId: "backtest",
         symbol,
         type: "LONG",
         entryPrice: currentPosition.entryPrice,
-        exitPrice: currentPrice,
+        exitPrice: fillExitPrice,
         amount: currentPosition.amount,
-        pnl,
-        pnlPercentage: (pnl / (currentPosition.amount * currentPosition.entryPrice)) * 100,
+        pnl: netPnl,
+        pnlPercentage: pnlPct,
         entryTime: currentPosition.timestamp,
-        exitTime: new Date().toISOString(),
+        exitTime: barTime,
         exitReason: "MANUAL",
-        fee: 0,
-        slippage: 0
-      } as Trade);
-      
+        fee: currentPosition.entryFee + exitFee,
+        slippage: currentPosition.entrySlippage + exitSlippageCost,
+      });
+
       currentPosition = null;
     }
 
-    // Update equity curve
-    let currentEquity = portfolio.cash;
-    if (currentPosition) {
-      currentEquity += currentPosition.amount * currentPrice;
-    }
-    
-    portfolio.equityCurve.push({ time: i.toString(), value: currentEquity });
+    const currentEquity = currentPosition
+      ? portfolio.cash + currentPosition.amount * currentPrice
+      : portfolio.cash;
 
-    // Update Max Drawdown
-    if (currentEquity > peakEquity) {
-      peakEquity = currentEquity;
-    }
-    const currentDrawdown = ((peakEquity - currentEquity) / peakEquity) * 100;
-    if (currentDrawdown > maxDrawdown) {
-      maxDrawdown = currentDrawdown;
-    }
+    portfolio.equityCurve.push({ time: barTime, value: Number(currentEquity.toFixed(2)) });
+
+    if (currentEquity > peakEquity) peakEquity = currentEquity;
+    const dd = peakEquity > 0 ? ((peakEquity - currentEquity) / peakEquity) * 100 : 0;
+    if (dd > maxDrawdown) maxDrawdown = dd;
   }
 
-  // Force close position at end of backtest
-  if (currentPosition) {
-    const exitValue = currentPosition.amount * prices[prices.length - 1];
-    const pnl = exitValue - (currentPosition.amount * currentPosition.entryPrice);
-    portfolio.cash += exitValue;
+  // Close open position on final bar
+  if (currentPosition && prices.length > 0) {
+    const finalPrice = prices[prices.length - 1];
+    const finalTime = normalizedCandles[normalizedCandles.length - 1].time;
+    const exitSlippagePerUnit = finalPrice * slippageRate;
+    const fillExitPrice = finalPrice - exitSlippagePerUnit;
+    const grossProceeds = currentPosition.amount * fillExitPrice;
+    const exitFee = grossProceeds * feeRate;
+    const exitSlippageCost = exitSlippagePerUnit * currentPosition.amount;
+
+    totalFees += exitFee;
+    totalSlippage += exitSlippageCost;
+
+    const netProceeds = grossProceeds - exitFee;
+    const costBasis = currentPosition.amount * currentPosition.entryPrice + currentPosition.entryFee;
+    const netPnl = netProceeds - costBasis;
+
+    portfolio.cash += netProceeds;
     trades.push({
-      id: `trade-end`,
+      id: "trade-end",
       userId: "backtest",
       symbol,
       type: "LONG",
       entryPrice: currentPosition.entryPrice,
-      exitPrice: prices[prices.length - 1],
+      exitPrice: fillExitPrice,
       amount: currentPosition.amount,
-      pnl,
-      pnlPercentage: (pnl / (currentPosition.amount * currentPosition.entryPrice)) * 100,
+      pnl: netPnl,
+      pnlPercentage: costBasis > 0 ? (netPnl / costBasis) * 100 : 0,
       entryTime: currentPosition.timestamp,
-      exitTime: new Date().toISOString(),
+      exitTime: finalTime,
       exitReason: "MANUAL",
-      fee: 0,
-      slippage: 0
-    } as Trade);
+      fee: currentPosition.entryFee + exitFee,
+      slippage: currentPosition.entrySlippage + exitSlippageCost,
+    });
   }
 
-  portfolio.totalValue = portfolio.cash;
-  portfolio.realizedPnL = trades.reduce((sum, t) => sum + t.pnl, 0);
+  portfolio.totalValue = Number(portfolio.cash.toFixed(2));
+  const totalReturn = portfolio.totalValue - initialCapital;
+  const totalReturnPct = initialCapital > 0 ? (totalReturn / initialCapital) * 100 : 0;
+  portfolio.realizedPnL = Number(totalReturn.toFixed(2));
 
-  // Metrics Calculation
   const winTrades = trades.filter((t) => t.pnl > 0);
   const lossTrades = trades.filter((t) => t.pnl <= 0);
-  
   const grossProfit = winTrades.reduce((sum, t) => sum + t.pnl, 0);
   const grossLoss = Math.abs(lossTrades.reduce((sum, t) => sum + t.pnl, 0));
-  
-  const profitFactor = grossLoss === 0 ? (grossProfit > 0 ? 999 : 0) : grossProfit / grossLoss;
+
+  const profitFactor = grossLoss === 0 ? (grossProfit > 0 ? 99.9 : 0) : grossProfit / grossLoss;
   const winRate = trades.length > 0 ? (winTrades.length / trades.length) * 100 : 0;
 
-  // Simplified Sharpe Ratio calculation (assuming risk-free rate of 0)
   let sharpeRatio = 0;
-  if (trades.length > 0) {
-    const returns = trades.map(t => t.pnlPercentage);
-    const avgReturn = returns.reduce((a, b) => a + b, 0) / returns.length;
-    const variance = returns.reduce((a, b) => a + Math.pow(b - avgReturn, 2), 0) / returns.length;
+  if (trades.length >= 2) {
+    const returns = trades.map((t) => t.pnlPercentage);
+    const avg = returns.reduce((a, b) => a + b, 0) / returns.length;
+    const variance = returns.reduce((a, b) => a + Math.pow(b - avg, 2), 0) / returns.length;
     const stdDev = Math.sqrt(variance);
-    sharpeRatio = stdDev === 0 ? 0 : avgReturn / stdDev;
+    sharpeRatio = stdDev === 0 ? 0 : avg / stdDev;
   }
 
   portfolio.winRate = winRate;
@@ -188,12 +252,17 @@ export async function runBacktest(
   return {
     portfolio,
     trades,
+    dataSource: options?.dataSource ?? "LIVE_BINANCE",
     metrics: {
       totalTrades: trades.length,
-      winRate,
-      profitFactor,
-      maxDrawdown,
-      sharpeRatio
-    }
+      totalReturn: Number(totalReturn.toFixed(2)),
+      totalReturnPct: Number(totalReturnPct.toFixed(2)),
+      winRate: Number(winRate.toFixed(2)),
+      profitFactor: Number(profitFactor.toFixed(2)),
+      maxDrawdown: Number(maxDrawdown.toFixed(2)),
+      sharpeRatio: Number(sharpeRatio.toFixed(2)),
+      totalFees: Number(totalFees.toFixed(2)),
+      totalSlippage: Number(totalSlippage.toFixed(2)),
+    },
   };
 }

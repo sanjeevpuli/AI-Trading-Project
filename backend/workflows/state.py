@@ -1,12 +1,21 @@
-from typing import TypedDict, Dict, Any, Optional
+from typing import TypedDict, Dict, Any, List, Optional
+
 
 class AgentWorkflowState(TypedDict):
-    market_data: Dict[str, Any]
-    technical_signal: Optional[Dict[str, Any]]
-    sentiment_signal: Optional[Dict[str, Any]]
-    risk_signal: Optional[Dict[str, Any]]
-    portfolio_signal: Optional[Dict[str, Any]]
-    execution_signal: Optional[Dict[str, Any]]
-    reflection_signal: Optional[Dict[str, Any]]
-    final_decision: Optional[Dict[str, Any]]
-    metadata: Dict[str, Any]
+    symbol: str
+    interval: str
+    cash: float
+    total_value: float
+    current_exposure_pct: float
+    daily_pnl: float
+    risk_profile: str
+    market_data_result: Optional[Dict[str, Any]]
+    technical_result: Optional[Dict[str, Any]]
+    regime_result: Optional[Dict[str, Any]]
+    sentiment_result: Optional[Dict[str, Any]]
+    prediction_result: Optional[Dict[str, Any]]
+    portfolio_result: Optional[Dict[str, Any]]
+    risk_result: Optional[Dict[str, Any]]
+    execution_result: Optional[Dict[str, Any]]
+    supervisor_result: Optional[Dict[str, Any]]
+    agent_steps: List[Dict[str, Any]]

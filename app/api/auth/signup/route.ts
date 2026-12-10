@@ -4,7 +4,9 @@ import { hashPassword, signToken } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   try {
-    const { email, password } = await req.json();
+    const body = await req.json();
+    const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = typeof body?.password === "string" ? body.password : "";
 
     if (!email || !password || password.length < 6) {
       return NextResponse.json(
@@ -13,8 +15,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
+    const existingUser = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: "insensitive" } },
     });
 
     if (existingUser) {
@@ -26,7 +28,7 @@ export async function POST(req: NextRequest) {
 
     const hashedPassword = hashPassword(password);
 
-    // Create user and a default portfolio in a single atomic query
+    // Create user and default portfolio, watchlist, settings, initial metrics & welcome notification
     const user = await prisma.user.create({
       data: {
         email,
@@ -47,6 +49,30 @@ export async function POST(req: NextRequest) {
             equityCurve: [{ time: new Date().toISOString().split("T")[0], value: 100000.0 }],
           },
         },
+        watchlist: {
+          create: {
+            symbols: ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT"],
+          },
+        },
+        settings: {
+          create: {},
+        },
+        metricsHistory: {
+          create: {
+            totalValue: 100000.0,
+            cash: 100000.0,
+            realizedPnL: 0.0,
+            unrealizedPnL: 0.0,
+            drawDown: 0.0,
+          },
+        },
+        notifications: {
+          create: {
+            title: "Welcome to Aegis AI",
+            message: "Your simulated paper trading account is initialized with $100,000.00 virtual capital.",
+            type: "SYSTEM",
+          },
+        },
       },
     });
 
@@ -57,14 +83,14 @@ export async function POST(req: NextRequest) {
       user: { id: user.id, email: user.email },
     });
 
-    const isProd = process.env.NODE_ENV === "production";
+    const isHttps = req.nextUrl.protocol === "https:" || req.headers.get("x-forwarded-proto") === "https";
     const cookieOptions = [
       `auth_token=${token}`,
       "Path=/",
       "HttpOnly",
       "SameSite=Lax",
       `Max-Age=${60 * 60 * 24 * 7}`,
-      isProd ? "Secure" : "",
+      isHttps ? "Secure" : "",
     ]
       .filter(Boolean)
       .join("; ");

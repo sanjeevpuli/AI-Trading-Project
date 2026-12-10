@@ -1,0 +1,14 @@
+{
+  "name": "aegis-appium-tests",
+  "version": "1.0.0",
+  "description": "Appium mobile web E2E test suite for Aegis AI Trading Intelligence",
+  "scripts": {
+    "test": "node tests/login-tests.js",
+    "report": "node tests/login-tests.js --generate-report-only"
+  },
+  "devDependencies": {
+    "appium": "^4.1.0",
+    "exceljs": "^4.4.0",
+    "webdriverio": "^9.0.0"
+  }
+}

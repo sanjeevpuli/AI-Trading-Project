@@ -53,6 +53,8 @@ export async function GET(request: NextRequest) {
         exitReason: t.exitReason,
         fee: t.fee,
         slippage: t.slippage,
+        entryTime: t.entryTime.toISOString(),
+        exitTime: t.exitTime.toISOString(),
         timestamp: t.exitTime.toISOString(),
       })),
     }, {

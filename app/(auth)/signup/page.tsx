@@ -61,7 +61,7 @@ export default function SignupPage() {
         <div className="text-center">
           <Link href="/" className="inline-flex items-center gap-2 mb-6">
             <span className="text-blue-500 text-3xl">◆</span>
-            <span className="text-2xl font-bold text-zinc-100">QuantAI</span>
+            <span className="text-2xl font-bold text-zinc-100">Aegis AI</span>
           </Link>
           <h1 className="text-3xl font-bold text-zinc-100">Create account</h1>
           <p className="text-zinc-400 text-sm mt-2">

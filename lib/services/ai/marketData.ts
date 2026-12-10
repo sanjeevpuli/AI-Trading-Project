@@ -26,6 +26,10 @@ class MarketDataAgent {
   private unsubKline: (() => void) | null = null;
 
   public initialize(symbols: string[], callbacks: MarketDataCallback) {
+    this.unsubStatus?.();
+    this.unsubTicker?.();
+    this.unsubKline?.();
+
     this.activeSymbols = symbols;
 
     this.unsubStatus = binanceWebsocketService.onStatusChange(callbacks.onStatusChange);
@@ -39,6 +43,9 @@ class MarketDataAgent {
     if (this.unsubStatus) this.unsubStatus();
     if (this.unsubTicker) this.unsubTicker();
     if (this.unsubKline) this.unsubKline();
+    this.unsubStatus = null;
+    this.unsubTicker = null;
+    this.unsubKline = null;
     binanceWebsocketService.disconnect();
   }
 

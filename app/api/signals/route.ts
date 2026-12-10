@@ -9,8 +9,9 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // Fetch the latest signals (limit 10 for recent consensus)
+    // Fetch the latest signals for this user (limit 10 for recent consensus)
     const recentSignals = await prisma.agentSignal.findMany({
+      where: { userId: user.id },
       orderBy: { timestamp: "desc" },
       take: 10,
     });

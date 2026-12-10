@@ -1,4 +1,4 @@
-import { fetchHistoricalKlines } from "./binanceService";
+import { getDemoPriceMap } from "./demoMarketData";
 
 type MarketPriceCache = {
   prices: Record<string, number>;
@@ -65,10 +65,24 @@ export async function getAuthoritativePrices(symbols: string[]): Promise<Record<
         marketCache.lastUpdated = Date.now();
       }
     } else {
-      console.warn(`[MarketCache] Binance REST failed: ${response.status}`);
+      console.warn(`[MarketCache] Binance REST failed: ${response.status}. Using demo fallback.`);
+      const demoPrices = getDemoPriceMap(symbols);
+      symbols.forEach((s) => {
+        if (marketCache.prices[s] === undefined && demoPrices[s] !== undefined) {
+          marketCache.prices[s] = demoPrices[s];
+        }
+      });
+      marketCache.lastUpdated = Date.now();
     }
   } catch (error) {
-    console.error("Failed to fetch authoritative prices from Binance:", error);
+    console.error("Failed to fetch authoritative prices from Binance, using demo fallback:", error);
+    const demoPrices = getDemoPriceMap(symbols);
+    symbols.forEach((s) => {
+      if (marketCache.prices[s] === undefined && demoPrices[s] !== undefined) {
+        marketCache.prices[s] = demoPrices[s];
+      }
+    });
+    marketCache.lastUpdated = Date.now();
   }
 
   return marketCache.prices;

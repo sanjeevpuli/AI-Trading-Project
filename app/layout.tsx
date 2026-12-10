@@ -7,9 +7,9 @@ const geistSans = { variable: "font-sans" };
 const geistMono = { variable: "font-mono" };
 
 export const metadata: Metadata = {
-  title: "QuantAI — AI Trading Dashboard",
+  title: "Aegis AI — Trading Intelligence & Paper Trading Platform",
   description:
-    "Professional AI-powered trading dashboard with live agent monitoring, market watchlist, and automated trade execution.",
+    "Aegis AI Trading Intelligence: simulated multi-agent workflow, live market feeds, strategy backtesting, risk management, and paper trading.",
 };
 
 export default function RootLayout({

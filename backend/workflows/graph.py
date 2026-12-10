@@ -1,38 +1,40 @@
 from langgraph.graph import StateGraph, END
 from .state import AgentWorkflowState
 from .nodes import (
+    market_data_node,
     technical_node,
+    regime_node,
     sentiment_node,
-    risk_node,
+    prediction_node,
     portfolio_node,
-    supervisor_node,
+    risk_node,
     execution_node,
-    reflection_node
+    supervisor_node,
 )
 
-# Initialize the state graph
+# Initialize LangGraph StateGraph for the 9 simulated agents
 workflow = StateGraph(AgentWorkflowState)
 
-# Add all nodes
+workflow.add_node("market_data", market_data_node)
 workflow.add_node("technical", technical_node)
+workflow.add_node("regime", regime_node)
 workflow.add_node("sentiment", sentiment_node)
-workflow.add_node("risk", risk_node)
+workflow.add_node("prediction", prediction_node)
 workflow.add_node("portfolio", portfolio_node)
-workflow.add_node("supervisor", supervisor_node)
+workflow.add_node("risk", risk_node)
 workflow.add_node("execution", execution_node)
-workflow.add_node("reflection", reflection_node)
+workflow.add_node("supervisor", supervisor_node)
 
-# Set starting entry point
-workflow.set_entry_point("technical")
+workflow.set_entry_point("market_data")
 
-# Add linear sequence of transitions
-workflow.add_edge("technical", "sentiment")
-workflow.add_edge("sentiment", "risk")
-workflow.add_edge("risk", "portfolio")
-workflow.add_edge("portfolio", "supervisor")
-workflow.add_edge("supervisor", "execution")
-workflow.add_edge("execution", "reflection")
-workflow.add_edge("reflection", END)
+workflow.add_edge("market_data", "technical")
+workflow.add_edge("technical", "regime")
+workflow.add_edge("regime", "sentiment")
+workflow.add_edge("sentiment", "prediction")
+workflow.add_edge("prediction", "portfolio")
+workflow.add_edge("portfolio", "risk")
+workflow.add_edge("risk", "execution")
+workflow.add_edge("execution", "supervisor")
+workflow.add_edge("supervisor", END)
 
-# Compile graph
 trading_workflow = workflow.compile()

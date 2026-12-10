@@ -32,9 +32,9 @@ export default function PortfolioAnalytics() {
 
   const stats = getStats();
 
-  const handleReset = () => {
+  const handleReset = async () => {
     if (confirm("Reset your simulated account to $100,000.00? All positions and history will be cleared.")) {
-      resetStore();
+      await resetStore();
     }
   };
 

@@ -8,11 +8,15 @@ const ASSETS = [
   { symbol: "BTCUSDT", label: "Bitcoin", icon: "₿", color: "text-amber-500" },
   { symbol: "ETHUSDT", label: "Ethereum", icon: "Ξ", color: "text-indigo-500" },
   { symbol: "SOLUSDT", label: "Solana", icon: "◎", color: "text-purple-400" },
+  { symbol: "BNBUSDT", label: "BNB", icon: "B", color: "text-yellow-400" },
+  { symbol: "ADAUSDT", label: "Cardano", icon: "A", color: "text-emerald-400" },
+  { symbol: "XRPUSDT", label: "XRP", icon: "X", color: "text-sky-400" },
 ];
 
 export default function TradingPanel() {
   const balance = useTradingStore((s) => s.balance);
   const executeOrder = useTradingStore((s) => s.executeOrder);
+  const fetchMarketData = useTradingStore((s) => s.fetchMarketData);
   const selectedAsset = useTradingStore((s) => s.selectedAsset);
   const setSelectedAsset = useTradingStore((s) => s.setSelectedAsset);
   const prices = useTradingStore((s) => s.prices);
@@ -32,6 +36,12 @@ export default function TradingPanel() {
   const [showConfirmModal, setShowConfirmModal] = useState(false);
 
   const currentPrice = prices[selectedAsset] ?? 0;
+
+  useEffect(() => {
+    if (!prices[selectedAsset]) {
+      fetchMarketData([selectedAsset]);
+    }
+  }, [selectedAsset, prices, fetchMarketData]);
   
   // Use limit price if set, else market price
   const executionPrice = orderMode === "LIMIT" && limitPrice ? parseFloat(limitPrice) : currentPrice;

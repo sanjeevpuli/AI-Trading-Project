@@ -1,7 +1,10 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import { Position, Trade, Order, AgentSignal, AgentDiagnostic, PortfolioStats, Portfolio } from "../types/trading";
+import { Position, Trade, Order, AgentSignal, AgentDiagnostic, PortfolioStats } from "../types/trading";
 import { SocketStatus, binanceWebsocketService } from "../services/binanceService";
+import { calculatePortfolioStats } from "../services/portfolioService";
+
+let inFlightDashboardFetch: Promise<void> | null = null;
 
 interface TradingStore {
   selectedAsset: string;
@@ -36,6 +39,7 @@ interface TradingStore {
   watchlistSymbols: string[];
   setWatchlistSymbols: (symbols: string[]) => void;
   portfolioMetrics: { timestamp: string; totalValue: number; cash: number; realizedPnL: number; unrealizedPnL: number; drawDown: number }[];
+  portfolioStats: PortfolioStats | null;
   isDashboardLoading: boolean;
   dashboardError: string | null;
   isMarketLoading: boolean;
@@ -54,13 +58,15 @@ interface TradingStore {
   executeOrder: (order: { symbol: string; type: "LONG" | "SHORT"; orderType: "MARKET" | "LIMIT"; amount: number; price?: number; stopLoss?: number; takeProfit?: number }) => Promise<{ success: boolean; error?: string }>;
   cancelOrder: (id: string) => Promise<void>;
   closePosition: (id: string, reason?: "MANUAL" | "STOP_LOSS" | "TAKE_PROFIT" | "LIQUIDATION") => Promise<void>;
-  resetStore: () => void;
+  resetStore: () => Promise<void>;
   
   // Analytics selector
   getStats: () => PortfolioStats;
 }
 
 const INITIAL_BALANCE = 100000;
+const lastTickSyncBySymbol: Record<string, number> = {};
+const TICK_SYNC_THROTTLE_MS = 5000;
 
 export const useTradingStore = create<TradingStore>()(
   persist(
@@ -68,32 +74,40 @@ export const useTradingStore = create<TradingStore>()(
       // Pre-seed agent diagnostic states matching the beautiful UI
       const initialDiagnostics: AgentDiagnostic[] = [
         {
-          id: "market-analysis", name: "Market Analysis Agent", role: "Fundamental & Macro scanning", icon: "📊", status: "ANALYZING", confidence: 84, health: "HEALTHY", latency: "18ms", uptime: "99.98%",
-          activity: ["Parsed FED transcripts: hawkish tone expected.", "Scanning volume profiles for BTC block zones."],
+          id: "market-data", name: "Market Data Agent", role: "OHLCV & Ticker Collector", icon: "📡", status: "ACTIVE", confidence: 95, health: "HEALTHY", latency: "12ms", uptime: "99.98%",
+          activity: ["Collecting OHLCV candles and 24h market volume."],
         },
         {
-          id: "technical-analysis", name: "Technical Analysis Agent", role: "Indicator & Candlestick analytics", icon: "📈", status: "EXECUTING", confidence: 91, health: "HEALTHY", latency: "8ms", uptime: "100.0%",
-          activity: ["Computing EMA crossover configurations.", "Scanned MACD trend vectors on BTC 1m kline stream."],
+          id: "technical-analysis", name: "Technical Analysis Agent", role: "Indicators & Trend Signals", icon: "📈", status: "EXECUTING", confidence: 88, health: "HEALTHY", latency: "8ms", uptime: "100.0%",
+          activity: ["Computing EMA, SMA, RSI, MACD, and ATR signals."],
         },
         {
-          id: "sentiment-analysis", name: "Sentiment Analysis Agent", role: "News feeds & Social media parsing", icon: "💬", status: "ACTIVE", confidence: 76, health: "HEALTHY", latency: "35ms", uptime: "99.92%",
-          activity: ["Compiled news articles: crypto ETF flows positive.", "Fear & Greed Index parsed: 64 (Greed)."],
+          id: "market-regime", name: "Market Regime Agent", role: "Volatility & Trend Regime Classifier", icon: "🧭", status: "ANALYZING", confidence: 82, health: "HEALTHY", latency: "10ms", uptime: "99.95%",
+          activity: ["Classifying market trend and volatility regime."],
         },
         {
-          id: "risk-management", name: "Risk Management Agent", role: "Stop loss & Capital allocation constraints", icon: "🛡️", status: "ACTIVE", confidence: 98, health: "HEALTHY", latency: "5ms", uptime: "100.0%",
-          activity: ["Margin allocations checked. Net leverage nominal.", "Maximum loss buffers established."],
+          id: "sentiment-analysis", name: "Sentiment Analysis Agent", role: "Simulated News & Sentiment Scorer", icon: "💬", status: "ACTIVE", confidence: 76, health: "HEALTHY", latency: "22ms", uptime: "99.92%",
+          activity: ["Evaluating simulated news & market momentum polarity."],
         },
         {
-          id: "portfolio-allocation", name: "Portfolio Allocation Agent", role: "Weight distribution optimizer", icon: "💼", status: "ACTIVE", confidence: 88, health: "HEALTHY", latency: "22ms", uptime: "99.95%",
-          activity: ["Simulating mean-variance rebalancing loops.", "Optimal Cash buffer calculated: 55.0%."],
+          id: "prediction-agent", name: "Prediction Agent", role: "Short-Horizon Return Forecaster", icon: "🔮", status: "ANALYZING", confidence: 79, health: "HEALTHY", latency: "15ms", uptime: "99.95%",
+          activity: ["Projecting short-horizon directional move and target price."],
         },
         {
-          id: "consensus-coordinator", name: "Consensus Coordinator", role: "Multi-agent decision aggregation", icon: "🧠", status: "ACTIVE", confidence: 100, health: "HEALTHY", latency: "2ms", uptime: "100.0%",
-          activity: ["Awaiting sub-agent evaluations.", "Consensus engine initialized."],
+          id: "risk-management", name: "Risk Management Agent", role: "Position Sizing, SL/TP & Exposure Guard", icon: "🛡️", status: "ACTIVE", confidence: 98, health: "HEALTHY", latency: "5ms", uptime: "100.0%",
+          activity: ["Validating exposure caps, stop-loss, R/R, and daily loss limits."],
         },
         {
-          id: "execution-agent", name: "Execution Agent", role: "Order sizing & routing", icon: "⚡", status: "ACTIVE", confidence: 100, health: "HEALTHY", latency: "1ms", uptime: "100.0%",
-          activity: ["Standing by for execution directives.", "Order routing systems online."],
+          id: "portfolio-allocation", name: "Portfolio Allocation Agent", role: "Capital Weight & Exposure Optimizer", icon: "💼", status: "ACTIVE", confidence: 88, health: "HEALTHY", latency: "14ms", uptime: "99.95%",
+          activity: ["Calculating optimal capital allocation and cash reserve."],
+        },
+        {
+          id: "execution-agent", name: "Trade Execution Agent", role: "Paper Order Staging & Fee Estimator", icon: "⚡", status: "ACTIVE", confidence: 99, health: "HEALTHY", latency: "2ms", uptime: "100.0%",
+          activity: ["Staging simulated paper orders with fee and slippage estimates."],
+        },
+        {
+          id: "supervisor-agent", name: "Supervisor Agent", role: "Multi-Agent Workflow Coordinator", icon: "🧠", status: "ACTIVE", confidence: 95, health: "HEALTHY", latency: "4ms", uptime: "100.0%",
+          activity: ["Coordinating all 9 simulated agents in DEMO/SIMULATION MODE."],
         },
       ];
 
@@ -118,13 +132,18 @@ export const useTradingStore = create<TradingStore>()(
         latestConsensusConfidence: 50,
         watchlistSymbols: [],
         portfolioMetrics: [],
+        portfolioStats: null,
         isDashboardLoading: true,
         dashboardError: null,
         isMarketLoading: true,
         marketError: null,
 
         fetchDashboardData: async () => {
+          if (inFlightDashboardFetch) {
+            return inFlightDashboardFetch;
+          }
           set({ isDashboardLoading: true, dashboardError: null });
+          inFlightDashboardFetch = (async () => {
           try {
             const [dashRes, sigRes, agentsRes, ordersRes] = await Promise.all([
               fetch("/api/dashboard"),
@@ -167,6 +186,12 @@ export const useTradingStore = create<TradingStore>()(
             const consensusStr = sigData.consensus?.reasoning || "Awaiting signal computations...";
             const consensusConf = sigData.consensus?.confidence || 50;
 
+            const prevWatchlist = get().watchlistSymbols;
+            const nextWatchlistRaw: string[] = Array.isArray(dashData.watchlist) ? dashData.watchlist : [];
+            const watchlistChanged =
+              prevWatchlist.length !== nextWatchlistRaw.length ||
+              prevWatchlist.some((sym, idx) => sym !== nextWatchlistRaw[idx]);
+
             set({
               balance: nextBalance,
               totalValue: nextTotalValue,
@@ -175,8 +200,22 @@ export const useTradingStore = create<TradingStore>()(
               positions: nextPositions,
               pendingOrders: nextOrders,
               history: nextHistory,
-              watchlistSymbols: dashData.watchlist || [],
+              watchlistSymbols: watchlistChanged ? nextWatchlistRaw : prevWatchlist,
               portfolioMetrics: dashData.metrics || [],
+              portfolioStats: dashData.portfolio ? {
+                totalValue: nextTotalValue,
+                cash: nextBalance,
+                unrealizedPnL: nextUnrealizedPnL,
+                realizedPnL: nextRealizedPnL,
+                winRate: dashData.portfolio.winRate ?? 0,
+                sharpeRatio: dashData.portfolio.sharpeRatio ?? 0,
+                maxDrawdown: dashData.portfolio.maxDrawdown ?? 0,
+                leverage: dashData.portfolio.systemLeverage ?? 0,
+                exposure: dashData.portfolio.netExposure ?? 0,
+                netBeta: dashData.portfolio.netBeta ?? 0,
+                valueAtRisk: dashData.portfolio.valueAtRisk ?? 0,
+                equityCurve: dashData.portfolio.equityCurve ?? [],
+              } : null,
               agentDiagnostics: mergedDiagnostics,
               agentSignals: parsedSignals,
               latestConsensusReasoning: consensusStr,
@@ -187,7 +226,11 @@ export const useTradingStore = create<TradingStore>()(
           } catch (err) {
             console.error("Dashboard fetch error:", err);
             set({ isDashboardLoading: false, dashboardError: String(err) });
+          } finally {
+            inFlightDashboardFetch = null;
           }
+          })();
+          return inFlightDashboardFetch;
         },
 
         fetchMarketData: async (symbols) => {
@@ -224,7 +267,7 @@ export const useTradingStore = create<TradingStore>()(
         setSelectedAsset: (symbol) => set({ selectedAsset: symbol }),
         updateSocketStatus: (status) => set({ socketStatus: status }),
 
-        // Prices are updated strictly for UI (chart/ticker), but NOT for portfolio math
+        // Prices are updated strictly for UI (chart/ticker), and throttled for backend tick evaluation
         updatePrice: (symbol, price, changePercent) => {
           const state = get();
           
@@ -233,7 +276,16 @@ export const useTradingStore = create<TradingStore>()(
             priceChanges: { ...state.priceChanges, [symbol]: changePercent },
           });
 
-          // Forward ticks to backend engine for authoritative limit/liquidation evaluation
+          // Only forward ticks to backend engine every 5s per symbol (and only if positions or pending orders exist)
+          if (state.positions.length === 0 && state.pendingOrders.length === 0) {
+            return;
+          }
+          const now = Date.now();
+          if (now - (lastTickSyncBySymbol[symbol] || 0) < TICK_SYNC_THROTTLE_MS) {
+            return;
+          }
+          lastTickSyncBySymbol[symbol] = now;
+
           fetch("/api/engine/tick", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -278,6 +330,9 @@ export const useTradingStore = create<TradingStore>()(
                 historyPrices: combinedHistory
               })
             });
+            if (!res.ok) {
+              return;
+            }
             const result = await res.json();
             
             // Re-fetch dashboard state to get fresh signals, agent states, and any new executions
@@ -297,7 +352,7 @@ export const useTradingStore = create<TradingStore>()(
               body: JSON.stringify(order)
             });
             
-            const result = await res.json();
+            const result = await res.json().catch(() => ({}));
             
             if (!res.ok || !result.success) {
               return { success: false, error: result.error || "Order execution failed on server" };
@@ -336,7 +391,16 @@ export const useTradingStore = create<TradingStore>()(
           }
         },
 
-        resetStore: () => {
+        resetStore: async () => {
+          try {
+            const res = await fetch("/api/portfolio/reset", { method: "POST" });
+            if (res.ok) {
+              await get().fetchDashboardData();
+              return;
+            }
+          } catch (err) {
+            console.error("Reset portfolio error:", err);
+          }
           set({
             balance: INITIAL_BALANCE,
             totalValue: INITIAL_BALANCE,
@@ -345,26 +409,22 @@ export const useTradingStore = create<TradingStore>()(
             positions: [],
             pendingOrders: [],
             history: [],
+            portfolioStats: null,
           });
         },
 
-        // Portfolio metrics aggregator (returns backend authoritative values)
+        // Portfolio metrics aggregator (uses live calculated stats)
         getStats: () => {
           const state = get();
-          return {
-            totalValue: state.totalValue,
-            cash: state.balance,
-            unrealizedPnL: state.unrealizedPnL,
-            realizedPnL: state.realizedPnL,
-            winRate: 0, // Should be fetched from backend if needed
-            sharpeRatio: 0,
-            maxDrawdown: 0,
-            leverage: 0,
-            exposure: 0,
-            netBeta: 0,
-            valueAtRisk: 0,
-            equityCurve: [] // Handled by portfolioMetrics
-          };
+          if (state.portfolioStats && state.positions.length === 0 && state.history.length === 0 && state.portfolioMetrics.length === 0) {
+            return state.portfolioStats;
+          }
+          return calculatePortfolioStats(
+            state.balance,
+            state.positions,
+            state.history,
+            state.portfolioMetrics
+          );
         },
         
         historicalKlines: {},

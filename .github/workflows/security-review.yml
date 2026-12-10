@@ -1,0 +1,90 @@
+name: Security Review
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  security-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect Backend Stack
+        id: detect
+        run: |
+          echo "has_node=$(test -f package.json && echo true || echo false)" >> $GITHUB_OUTPUT
+          echo "has_python=$(test -f backend/requirements.txt && echo true || echo false)" >> $GITHUB_OUTPUT
+
+      - name: Setup Node.js
+        if: steps.detect.outputs.has_node == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Python
+        if: steps.detect.outputs.has_python == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run Semgrep SAST
+        uses: returntocorp/semgrep-action@v1
+        continue-on-error: true
+        with:
+          config: p/default
+
+      - name: Run Gitleaks Secret Scan
+        uses: gitleaks/gitleaks-action@v2
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run Trivy Filesystem & Dependency Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        continue-on-error: true
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+
+      - name: Run npm & pip Dependency Audit
+        run: |
+          mkdir -p "Vulnerability Test Results"
+          if [ "${{ steps.detect.outputs.has_node }}" == "true" ]; then
+            npm ci --ignore-scripts || true
+            npm audit --omit=dev --json > "Vulnerability Test Results/npm-audit.json" || true
+          fi
+          if [ "${{ steps.detect.outputs.has_python }}" == "true" ]; then
+            pip install pip-audit || true
+            pip-audit -r backend/requirements.txt -f json -o "Vulnerability Test Results/pip-audit.json" || true
+          fi
+
+      - name: Generate Security Reports
+        run: |
+          node scripts/security/generate-security-reports.js || true
+
+      - name: Upload Security Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-review-reports
+          path: Vulnerability Test Results/
+
+      - name: Publish GitHub Action Summary
+        run: |
+          echo "## Aegis AI Security Review" >> $GITHUB_STEP_SUMMARY
+          if [ -f "Vulnerability Test Results/executive-summary.md" ]; then
+            cat "Vulnerability Test Results/executive-summary.md" >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: Fail Only on Critical Findings
+        run: |
+          if [ -f "Vulnerability Test Results/executive-summary.md" ] && grep -q "Critical: 0" "Vulnerability Test Results/executive-summary.md"; then
+            echo "No critical vulnerabilities."
+          else
+            echo "Critical vulnerabilities detected. Review Vulnerability Test Results/security-review.md."
+            exit 1
+          fi

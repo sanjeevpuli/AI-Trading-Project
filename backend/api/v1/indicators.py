@@ -5,7 +5,7 @@ from services.indicators.indicator_service import indicator_service
 router = APIRouter(prefix="/indicators", tags=["Indicators"])
 
 @router.get("/{symbol}", response_model=Dict[str, Any])
-async def get_indicators(
+def get_indicators(
     symbol: str,
     indicators: Optional[str] = Query(None, description="Comma-separated list of indicators (e.g., ema,rsi,macd). Omit for all."),
     interval: str = Query("1h", description="Candle timeframe interval (e.g. 1m, 5m, 1h, 1d)"),

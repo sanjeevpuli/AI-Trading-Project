@@ -57,6 +57,7 @@ class AgentDecision(Base):
     __tablename__ = "agent_decisions"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), nullable=True, index=True)
     symbol = Column(String(20), nullable=False)
     action = Column(String(10), nullable=False)  # BUY, SELL, HOLD
     confidence = Column(Float, nullable=False)
@@ -64,3 +65,21 @@ class AgentDecision(Base):
     agent_signals = Column(JSON, nullable=True)  # Store detail indicators or other agent status
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class AgentWorkflowRun(Base):
+    __tablename__ = "agent_workflow_runs"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), nullable=True, index=True)
+    symbol = Column(String(20), nullable=False)
+    interval = Column(String(10), default="1h")
+    workflow_status = Column(String(20), default="COMPLETED")
+    mode = Column(String(40), default="DEMO/SIMULATION MODE")
+    action = Column(String(10), nullable=False)
+    confidence = Column(Float, default=50.0)
+    proposal = Column(JSON, nullable=True)
+    agent_results = Column(JSON, nullable=False)
+    summary = Column(String(1000), nullable=False)
+    duration_ms = Column(Float, default=0.0)
+    created_at = Column(DateTime, default=datetime.utcnow)

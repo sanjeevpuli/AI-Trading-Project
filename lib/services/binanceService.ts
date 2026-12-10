@@ -98,7 +98,7 @@ class BinanceWebsocketService {
         this.reconnectAttempts = 0;
         this.backoffMs = 1000;
         this.lastMessageTime = Date.now();
-        console.log(`QuantAI: Connected to Binance WebSocket Streams for ${this.currentSymbols.length} assets.`);
+        console.log(`Aegis AI: Connected to Binance WebSocket Streams for ${this.currentSymbols.length} assets.`);
         this.startHeartbeat();
       };
 
@@ -111,7 +111,7 @@ class BinanceWebsocketService {
             this.handleStreamMessage(payload);
           }
         } catch (err) {
-          console.error("QuantAI: Error parsing socket frame:", err);
+          console.error("Aegis AI: Error parsing socket frame:", err);
         }
       };
 
@@ -128,7 +128,7 @@ class BinanceWebsocketService {
         this.handleReconnect();
       };
     } catch (e) {
-      console.warn("QuantAI: WebSocket initialization failed:", (e as Error)?.message ?? e);
+      console.warn("Aegis AI: WebSocket initialization failed:", (e as Error)?.message ?? e);
       this.setStatus("ERROR");
       this.handleReconnect();
     }
@@ -153,7 +153,7 @@ class BinanceWebsocketService {
     this.heartbeatInterval = setInterval(() => {
       // If no message received for 10 seconds, reconnect
       if (Date.now() - this.lastMessageTime > 10000) {
-        console.warn("QuantAI: WebSocket heartbeat timeout. Reconnecting...");
+        console.warn("Aegis AI: WebSocket heartbeat timeout. Reconnecting...");
         if (this.socket) {
           this.socket.close(); // Triggers onclose -> reconnect
         }
@@ -210,7 +210,7 @@ class BinanceWebsocketService {
 
   private handleReconnect() {
     if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-      console.info("QuantAI: Live WebSocket unavailable on this network. Using REST polling for market data.");
+      console.info("Aegis AI: Live WebSocket unavailable on this network. Using REST polling for market data.");
       return;
     }
 
@@ -219,7 +219,7 @@ class BinanceWebsocketService {
     this.reconnectAttempts++;
     this.reconnectTimeout = setTimeout(() => {
       this.reconnectTimeout = null;
-      console.log(`QuantAI: Reconnecting to websocket (Attempt ${this.reconnectAttempts})...`);
+      console.log(`Aegis AI: Reconnecting to websocket (Attempt ${this.reconnectAttempts})...`);
       this.connect(this.currentSymbols);
     }, this.backoffMs);
 

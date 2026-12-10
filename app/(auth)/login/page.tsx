@@ -3,9 +3,11 @@
 import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";
 
 function LoginForm() {
   const router = useRouter();
+  const { refresh } = useAuth();
   const searchParams = useSearchParams();
   const from = searchParams.get("from") || "/dashboard";
 
@@ -27,6 +29,7 @@ function LoginForm() {
       });
 
       if (res.ok) {
+        await refresh();
         router.push(from);
         router.refresh();
       } else {
@@ -123,7 +126,7 @@ export default function LoginPage() {
         <div className="text-center">
           <Link href="/" className="inline-flex items-center gap-2 mb-6">
             <span className="text-blue-500 text-3xl">◆</span>
-            <span className="text-2xl font-bold text-zinc-100">QuantAI</span>
+            <span className="text-2xl font-bold text-zinc-100">Aegis AI</span>
           </Link>
           <h1 className="text-3xl font-bold text-zinc-100">Welcome back</h1>
           <p className="text-zinc-400 text-sm mt-2">
@@ -140,7 +143,7 @@ export default function LoginPage() {
         </Suspense>
 
         <p className="text-center text-sm text-zinc-400">
-          New to QuantAI?{" "}
+          New to Aegis AI?{" "}
           <Link href="/signup" className="text-blue-400 hover:text-blue-300 font-medium transition">
             Create an account
           </Link>

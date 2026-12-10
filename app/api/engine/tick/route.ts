@@ -138,9 +138,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 5. AI Agent Consensus (only on Kline Close)
+    // 5. AI Agent Consensus (only on Kline Close; uses deterministic consensus unless ENABLE_OLLAMA_GRAPH=true)
     let aiTriggered = false;
-    if (isKlineClosed && historyPrices && historyPrices.length > 0) {
+    if (isKlineClosed && historyPrices && historyPrices.length > 0 && process.env.ENABLE_OLLAMA_GRAPH === "true") {
       // Need history to calculate stats
       const history = await prisma.trade.findMany({ where: { userId: user.id } });
       const metricsHistory = await prisma.portfolioMetrics.findMany({ 
@@ -214,7 +214,7 @@ export async function POST(request: NextRequest) {
         // Save Coordinator
         await prisma.agentSignal.create({
           data: {
-            agentId: "consensus-coordinator",
+            agentId: "supervisor-agent",
             symbol,
             type: decision.action,
             confidence: decision.confidence,
@@ -255,7 +255,7 @@ export async function POST(request: NextRequest) {
         if (finalState.regimeAnalysis) {
           await prisma.agentSignal.create({
             data: {
-              agentId: "market-analysis",
+              agentId: "market-regime",
               symbol,
               type: "HOLD", // Regime doesn't have a buy/sell bias directly
               confidence: finalState.regimeAnalysis.volatility_score,

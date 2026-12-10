@@ -6,11 +6,19 @@ import type { NextRequest } from 'next/server';
 export async function POST(request: NextRequest) {
   try {
     console.log("LOGIN ROUTE HIT");
-    const { email, password } = await request.json();
-    console.log("LOGIN ROUTE — email:", email);
+    const body = await request.json();
+    const rawEmail = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body?.password === 'string' ? body.password : '';
+    console.log("LOGIN ROUTE — email:", rawEmail);
 
-    // Find user
-    const user = await prisma.user.findUnique({ where: { email } });
+    if (!rawEmail || !password) {
+      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    }
+
+    // Find user (case-insensitive email lookup)
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: rawEmail, mode: 'insensitive' } },
+    });
     console.log("LOGIN ROUTE — user:", user ? "found" : "NOT found");
 
     if (!user) {
@@ -28,14 +36,14 @@ export async function POST(request: NextRequest) {
     const token = signToken({ id: user.id, email: user.email });
 
     const response = NextResponse.json({ message: 'Logged in', user: { id: user.id, email: user.email } });
-    const isProd = process.env.NODE_ENV === "production";
+    const isHttps = request.nextUrl.protocol === "https:" || request.headers.get("x-forwarded-proto") === "https";
     const cookieOptions = [
       `auth_token=${token}`,
       "Path=/",
       "HttpOnly",
       "SameSite=Lax",
       `Max-Age=${60 * 60 * 24 * 7}`,
-      isProd ? "Secure" : "",
+      isHttps ? "Secure" : "",
     ]
       .filter(Boolean)
       .join("; ");

@@ -1,5 +1,6 @@
 {
   "devDependencies": {
-    "exceljs": "^4.4.0"
+    "exceljs": "^4.4.0",
+    "selenium-webdriver": "^4.51.0"
   }
 }

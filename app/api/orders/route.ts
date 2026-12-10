@@ -24,6 +24,17 @@ export async function GET(request: NextRequest) {
 
 import { placeOrder } from "@/lib/services/backendTradingEngine";
 
+const ALLOWED_SYMBOLS = new Set([
+  "BTCUSDT",
+  "ETHUSDT",
+  "SOLUSDT",
+  "BNBUSDT",
+  "ADAUSDT",
+  "XRPUSDT",
+  "DOGEUSDT",
+  "AVAXUSDT",
+]);
+
 // POST – Execute a market order or create a pending limit order
 export async function POST(request: NextRequest) {
   const user = getSessionUser(request);
@@ -33,21 +44,42 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    
+
     // Validate order inputs
-    if (!body.symbol || !body.type || !body.orderType || !body.amount) {
+    if (!body.symbol || !body.type || !body.orderType || body.amount === undefined) {
       return NextResponse.json({ error: "Missing required order fields" }, { status: 400 });
     }
-    
+
+    const symbol = String(body.symbol).trim().toUpperCase();
+    if (!ALLOWED_SYMBOLS.has(symbol)) {
+      return NextResponse.json(
+        { error: `Unsupported or invalid trading symbol: ${symbol}` },
+        { status: 400 }
+      );
+    }
+
+    if (body.type !== "LONG" && body.type !== "SHORT") {
+      return NextResponse.json({ error: "Invalid position type. Must be LONG or SHORT." }, { status: 400 });
+    }
+
+    if (body.orderType !== "MARKET" && body.orderType !== "LIMIT") {
+      return NextResponse.json({ error: "Invalid orderType. Must be MARKET or LIMIT." }, { status: 400 });
+    }
+
+    const amount = Number(body.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return NextResponse.json({ error: "Order amount must be a positive number." }, { status: 400 });
+    }
+
     if (body.orderType === "LIMIT" && body.price === undefined) {
       return NextResponse.json({ error: "LIMIT orders require a price" }, { status: 400 });
     }
 
     const result = await placeOrder(user.id, {
-      symbol: body.symbol,
+      symbol,
       type: body.type,
       orderType: body.orderType,
-      amount: Number(body.amount),
+      amount,
       price: body.price !== undefined ? Number(body.price) : undefined,
       stopLoss: body.stopLoss ? Number(body.stopLoss) : undefined,
       takeProfit: body.takeProfit ? Number(body.takeProfit) : undefined,

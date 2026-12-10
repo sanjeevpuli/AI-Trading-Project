@@ -7,7 +7,7 @@ from datetime import datetime
 router = APIRouter(prefix="/market", tags=["Market"])
 
 @router.get("/price", response_model=List[MarketPrice])
-async def get_market_prices():
+def get_market_prices():
     """Get live prices for BTCUSDT, ETHUSDT, and SOLUSDT from Binance."""
     prices = []
     for symbol in ["BTCUSDT", "ETHUSDT", "SOLUSDT"]:
@@ -27,7 +27,7 @@ async def get_market_prices():
     return prices
 
 @router.get("/ticker/{symbol}", response_model=Dict[str, Any])
-async def get_ticker(symbol: str):
+def get_ticker(symbol: str):
     """Get live ticker details for a specific supported symbol."""
     try:
         return market_service.get_ticker(symbol)
@@ -37,7 +37,7 @@ async def get_ticker(symbol: str):
         raise HTTPException(status_code=502, detail=str(e))
 
 @router.get("/candles/{symbol}", response_model=List[Dict[str, Any]])
-async def get_candles(
+def get_candles(
     symbol: str,
     interval: str = Query("1m", description="Candle interval (e.g., 1m, 5m, 1h, 1d)"),
     limit: int = Query(100, description="Limit on number of candles to return", ge=1, le=1000)

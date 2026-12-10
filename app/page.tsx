@@ -2,55 +2,55 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "QuantAI — AI-Powered Paper Trading Platform",
+  title: "Aegis AI — Trading Intelligence & Paper Trading Platform",
   description:
-    "Trade smarter with QuantAI. AI agents, real-time Binance data, advanced backtesting, and comprehensive portfolio analytics. Start with $100,000 virtual capital.",
+    "Trade smarter with Aegis AI. Nine simulated AI agents, real-time Binance data with demo fallback, strategy backtesting, risk validation, and portfolio analytics. Start with $100,000 virtual capital.",
 };
 
 const features = [
   {
     icon: "🤖",
-    title: "5 AI Agents",
+    title: "9 Simulated AI Agents",
     description:
-      "Technical, Sentiment, Risk, Portfolio & Consensus agents work together 24/7 to generate high-confidence trade signals.",
+      "Market Data, Technical, Regime, Sentiment, Prediction, Risk, Portfolio, Execution & Supervisor agents coordinate in simulation mode.",
   },
   {
     icon: "📡",
     title: "Live Binance Feed",
     description:
-      "Real-time WebSocket streams from Binance for BTC, ETH, SOL and more. Sub-second price updates drive your analysis.",
+      "Real-time WebSocket & REST streams from Binance for BTC, ETH, SOL and more, with clearly labelled demo fallback when offline.",
   },
   {
     icon: "📈",
     title: "Paper Trading Engine",
     description:
-      "Execute simulated orders with real market prices. Stop-loss, take-profit, and auto-liquidation fully supported.",
+      "Execute simulated market and limit orders with real market prices, stop-loss, take-profit, fees, and slippage.",
   },
   {
     icon: "🧪",
     title: "Strategy Backtesting",
     description:
-      "Test any strategy against historical data. Get full performance metrics including Sharpe Ratio, Max Drawdown & Win Rate.",
+      "Test Moving Average Crossover, RSI, and MACD strategies against historical or demo candles with full equity curve metrics.",
   },
   {
     icon: "💼",
     title: "Portfolio Analytics",
     description:
-      "Track your equity curve, allocation, risk exposure, and performance over time with interactive charts.",
+      "Track your equity curve, allocation, realized/unrealized P&L, drawdown, and Sharpe ratio over time.",
   },
   {
     icon: "🛡️",
     title: "Risk Management",
     description:
-      "Built-in margin liquidation engine, position sizing limits, and Value at Risk calculations protect your capital.",
+      "Position sizing, exposure caps, stop-loss validation, daily loss limits, and automated trade approval/rejection.",
   },
 ];
 
 const stats = [
-  { value: "5", label: "AI Agents" },
-  { value: "$100K", label: "Starting Capital" },
-  { value: "Real-time", label: "Binance Feed" },
-  { value: "0%", label: "Commission" },
+  { value: "9", label: "Simulated Agents" },
+  { value: "$100K", label: "Virtual Capital" },
+  { value: "Real-time", label: "Market Data" },
+  { value: "Demo", label: "Zero Financial Risk" },
 ];
 
 export default function LandingPage() {
@@ -61,7 +61,7 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="text-blue-500 text-xl">◆</span>
-            <span className="text-xl font-bold text-zinc-100">QuantAI</span>
+            <span className="text-xl font-bold text-zinc-100">Aegis AI</span>
           </div>
           <div className="hidden md:flex items-center gap-8 text-sm text-zinc-400">
             <Link href="/features" className="hover:text-zinc-100 transition">Features</Link>
@@ -122,7 +122,7 @@ export default function LandingPage() {
           </h1>
 
           <p className="text-xl text-zinc-400 max-w-2xl mx-auto mb-10 leading-relaxed">
-            Five AI agents analyze markets in real-time, generate consensus signals, and execute paper trades — so you can build strategy intuition without risking a single dollar.
+            Nine simulated agents analyze markets, validate risk, and propose paper trades — so you can test strategies without risking a single dollar.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
@@ -189,7 +189,7 @@ export default function LandingPage() {
             Ready to start trading?
           </h2>
           <p className="text-zinc-400 text-lg mb-8">
-            Join QuantAI today. Create a free account, get $100,000 in virtual capital, and start building winning strategies.
+            Join Aegis AI today. Create a free account, get $100,000 in virtual capital, and start building winning strategies.
           </p>
           <Link
             href="/signup"
@@ -205,8 +205,8 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4 text-sm text-zinc-500">
           <div className="flex items-center gap-2">
             <span className="text-blue-500">◆</span>
-            <span className="font-bold text-zinc-400">QuantAI</span>
-            <span className="ml-2">© 2026 — AI-Powered Paper Trading</span>
+            <span className="font-bold text-zinc-400">Aegis AI</span>
+            <span className="ml-2">© 2026 — Aegis AI Trading Intelligence (Paper Trading & Simulation)</span>
           </div>
           <div className="flex items-center gap-6">
             <Link href="/features" className="hover:text-zinc-300 transition">Features</Link>
