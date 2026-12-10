@@ -46,6 +46,8 @@ jobs:
       - name: Run Baseline Load Test & Generate Excel Report
         env:
           JWT_SECRET: ${{ secrets.JWT_SECRET || 'ci-load-test-jwt-secret-key-minimum-32-chars' }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://postgres:postgres@127.0.0.1:5432/postgres' }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL || 'postgresql://postgres:postgres@127.0.0.1:5432/postgres' }}
         run: |
           mkdir -p load-test-results
           npm run build
