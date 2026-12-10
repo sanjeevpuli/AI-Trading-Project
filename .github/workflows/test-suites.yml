@@ -40,8 +40,8 @@ jobs:
           node-version: 22
       - name: Install Dependencies
         run: npm --prefix appium-tests ci --ignore-scripts
-      - name: Run Mobile Tests
-        run: node appium-tests/tests/login-tests.js --generate-report-only
+      - name: Run Mobile Tests (Requires Appium + Android Device/Emulator)
+        run: node appium-tests/tests/login-tests.js
       - name: Upload Mobile Test Report
         uses: actions/upload-artifact@v4
         if: always()
@@ -72,6 +72,20 @@ jobs:
   llm-workflow:
     name: LLM Workflow Tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - name: Use Node.js
@@ -82,18 +96,41 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npx prisma generate
+      - name: Push Prisma Schema to CI PostgreSQL
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+        run: npx prisma db push --skip-generate
       - name: Build Next.js Production Bundle
         env:
           JWT_SECRET: ${{ secrets.JWT_SECRET || 'ci-llm-test-jwt-secret-key-minimum-32-chars' }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://postgres:postgres@127.0.0.1:5432/postgres' }}
-          DIRECT_URL: ${{ secrets.DIRECT_URL || 'postgresql://postgres:postgres@127.0.0.1:5432/postgres' }}
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
         run: npm run build
-      - name: Run LLM Workflow Tests
+      - name: Run LLM Workflow Tests (with Controlled Ollama Test Double)
         env:
           JWT_SECRET: ${{ secrets.JWT_SECRET || 'ci-llm-test-jwt-secret-key-minimum-32-chars' }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://postgres:postgres@127.0.0.1:5432/postgres' }}
-          DIRECT_URL: ${{ secrets.DIRECT_URL || 'postgresql://postgres:postgres@127.0.0.1:5432/postgres' }}
-        run: node test_workflow4b_e2e.js
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          OLLAMA_BASE_URL: http://127.0.0.1:11434
+          OLLAMA_MODEL: qwen2.5:0.5b
+        run: |
+          node -e '
+            const http = require("http");
+            const s = http.createServer((req, res) => {
+              res.setHeader("Content-Type", "application/json");
+              if (req.url === "/api/tags") return res.end(JSON.stringify({ models: [{ name: "qwen2.5:0.5b" }] }));
+              let body = "";
+              req.on("data", c => body += c);
+              req.on("end", () => res.end(JSON.stringify({
+                message: { role: "assistant", content: JSON.stringify({ action: "BUY", confidence: 78, reasoning: "CI controlled Ollama test double: bullish momentum" }) }
+              })));
+            });
+            s.listen(11434, "127.0.0.1");
+          ' &
+          OLLAMA_PID=$!
+          trap "kill $OLLAMA_PID || true" EXIT
+          node test_workflow4b_e2e.js
       - name: Upload LLM Test Reports
         uses: actions/upload-artifact@v4
         if: always()
