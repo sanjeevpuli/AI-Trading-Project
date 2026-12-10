@@ -59,11 +59,37 @@ jobs:
           done
           node scripts/load-test.js
 
-      - name: Upload All 4 Test Excel Reports as Artifacts
+      - name: Validate All 5 Excel Workbooks
+        if: always()
+        run: |
+          node -e '
+            const fs = require("fs");
+            const ExcelJS = require("./selenium-tests/node_modules/exceljs");
+            const files = [
+              "selenium-tests/test-summary-report.xlsx",
+              "appium-tests/test-summary-report.xlsx",
+              "Vulnerability Test Results/findings.xlsx",
+              "Vulnerability Test Results/endpoint-inventory.xlsx",
+              "load-test-results/load-test-report.xlsx",
+            ];
+            (async () => {
+              for (const f of files) {
+                if (!fs.existsSync(f)) throw new Error(`Missing Excel report: ${f}`);
+                const stat = fs.statSync(f);
+                if (stat.size === 0) throw new Error(`Empty Excel report: ${f}`);
+                const wb = new ExcelJS.Workbook();
+                await wb.xlsx.readFile(f);
+                if (!wb.worksheets.length) throw new Error(`No worksheets in: ${f}`);
+                console.log(`VALIDATED: ${f} (${stat.size} bytes, ${wb.worksheets.length} sheet(s))`);
+              }
+            })();
+          '
+
+      - name: Upload All 5 Test Excel Reports as One Artifact
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: all-test-excel-reports
+          name: aegis-ai-trading-all-test-reports
           path: |
             selenium-tests/test-summary-report.xlsx
             appium-tests/test-summary-report.xlsx
