@@ -1,7 +1,5 @@
 import { Resend } from "resend";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
-
 const FROM_ADDRESS =
   process.env.EMAIL_FROM ?? "QuantAI <onboarding@resend.dev>";
 
@@ -19,6 +17,11 @@ export async function sendPasswordResetEmail(
   to: string,
   token: string
 ): Promise<void> {
+  if (!process.env.RESEND_API_KEY) {
+    console.warn("[email] RESEND_API_KEY not configured; skipping password reset email.");
+    return;
+  }
+  const resend = new Resend(process.env.RESEND_API_KEY);
   const resetUrl = `${APP_URL}/reset-password?token=${token}`;
 
   const html = `
