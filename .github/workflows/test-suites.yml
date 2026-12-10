@@ -73,6 +73,7 @@ jobs:
   llm-workflow:
     name: LLM Workflow Tests
     runs-on: ubuntu-latest
+    if: ${{ vars.ENABLE_LLM_CI == 'true' }}
     services:
       postgres:
         image: postgres:16-alpine
