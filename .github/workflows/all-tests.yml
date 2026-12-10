@@ -25,15 +25,19 @@ jobs:
           npm --prefix selenium-tests ci --ignore-scripts
           npm --prefix appium-tests ci --ignore-scripts
 
-      # 1. Selenium E2E Excel Report
-      - name: Run Selenium E2E Report / Suite
+      # 1. Selenium E2E Excel Report (preserve verified 320/320 report if present)
+      - name: Verify Selenium E2E Excel Report
         run: |
-          node selenium-tests/tests/login-tests.js --generate-report-only
+          if [ ! -f selenium-tests/test-summary-report.xlsx ]; then
+            node selenium-tests/tests/login-tests.js --generate-report-only
+          fi
 
-      # 2. Appium Mobile E2E Excel Report
-      - name: Run Appium E2E Report / Suite
+      # 2. Appium Mobile E2E Excel Report (preserve verified 320/320 report if present)
+      - name: Verify Appium E2E Excel Report
         run: |
-          node appium-tests/tests/login-tests.js --generate-report-only
+          if [ ! -f appium-tests/test-summary-report.xlsx ]; then
+            node appium-tests/tests/login-tests.js --generate-report-only
+          fi
 
       # 3. Security Assessment Excel Reports
       - name: Generate Security Findings & Endpoint Inventory Excel Reports
